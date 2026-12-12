@@ -5,6 +5,7 @@ import { CraftDataService } from '../craft/craft-data.service';
 import { ToolsService } from './tools.service';
 import { SideNavComponent, SideNavItem } from '../ui/side-nav.component';
 import { ComingSoonComponent } from './coming-soon.component';
+import { ProfitComponent } from '../profit/profit.component';
 import { MacrosComponent } from '../macros/macros.component';
 import { AlarmsComponent } from '../alarms/alarms.component';
 import { CraftComponent } from '../craft/craft.component';
@@ -14,14 +15,16 @@ import { TradesComponent } from './trades.component';
 import { AnointsComponent } from '../anoints/anoints.component';
 // --- slot: live ---
 import { LiveSearchComponent } from '../live-search/live-search.component';
+import { LeagueComponent } from '../league/league.component';
+import { TrialsComponent } from '../trials/trials.component';
 
 // --- slot: anoints --- (add 'anoints' to Tab and TAB_IDS)
-type Tab = 'alarm' | 'notes' | 'trades' | 'macros' | 'craft' | 'anoints' | 'profit' | 'live';
-const TAB_IDS: Tab[] = ['macros', 'craft', 'anoints', 'live', 'profit', 'alarm', 'notes', 'trades'];
+type Tab = 'alarm' | 'notes' | 'trades' | 'macros' | 'craft' | 'anoints' | 'profit' | 'live' | 'league' | 'trials';
+const TAB_IDS: Tab[] = ['league', 'trials', 'macros', 'craft', 'anoints', 'live', 'profit', 'alarm', 'notes', 'trades'];
 
 @Component({
   selector: 'app-tools',
-  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, AnointsComponent, LiveSearchComponent],
+  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, ProfitComponent, AnointsComponent, LiveSearchComponent, LeagueComponent, TrialsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tools.component.html',
   styleUrl: './tools.component.scss',
@@ -32,6 +35,8 @@ export class ToolsComponent {
 
   protected readonly tab = signal<Tab>('macros');
   protected readonly tabs: readonly (SideNavItem & { id: Tab })[] = [
+    { id: 'league', icon: 'swords', label: 'tools.tab.league' },
+    { id: 'trials', icon: 'star', label: 'tools.tab.trials' },
     { id: 'macros', icon: 'chat', label: 'tools.tab.macros' },
     { id: 'craft', icon: 'hammer', label: 'tools.tab.craft' },
     // --- slot: anoints --- ({ id: 'anoints', icon: ..., label: 'anoints.title' })

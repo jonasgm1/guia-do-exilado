@@ -4,6 +4,12 @@
   <div class="side-main">
     <div class="tool-page">
       @switch (tab()) {
+        @case ('league') {
+          <app-league />
+        }
+        @case ('trials') {
+          <app-trials />
+        }
         @case ('macros') {
           <app-macros [embedded]="true" />
         }
@@ -19,7 +25,7 @@
           <app-live-search />
         }
         @case ('profit') {
-          <app-coming-soon feature="profit" [embedded]="true" />
+          <app-profit />
         }
         @case ('alarm') {
           <app-alarms />
