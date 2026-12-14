@@ -73,6 +73,9 @@ export const OMENS: Omen[] = [
   { id: 'om-liege', name: 'Omen of the Liege', effect: 'amanamu', actions: ['desecrate'] },
   { id: 'om-sover', name: 'Omen of the Sovereign', effect: 'ulaman', actions: ['desecrate'] },
   { id: 'om-echoes', name: 'Omen of Abyssal Echoes', effect: 'echoes', actions: ['reveal'] },
+  // Since 1.0: Perfect/corrupted essences and Alloys remove only from this side.
+  { id: 'om-sin-cryst', name: 'Omen of Sinistral Crystallisation', effect: 'crystSinistral', actions: ['essence'] },
+  { id: 'om-dex-cryst', name: 'Omen of Dextral Crystallisation', effect: 'crystDextral', actions: ['essence'] },
 ];
 
 // Bone per class, from the PoE2DB bone pages: weapon or quiver = Jawbone, armour = Rib, amulet/ring/belt = Collarbone, jewel = Cranium (Preserved only).
@@ -416,8 +419,12 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (item.mods.some((m) => m.row.fam === row.fam)) return fail('craft.err.sameFamily');
       if (row.lvl > item.ilvl) return fail('craft.err.ilvlLow', { n: row.lvl });
       if (perfect) {
+        // Crystallisation (1.0): the removal comes only from the omen's side.
+        const cryst = has('crystSinistral') && has('crystDextral') ? 'both' : has('crystSinistral') ? 1 : has('crystDextral') ? 2 : undefined;
+        if (cryst === 'both') return fail('craft.err.omenCombo');
+        if (cryst && !slotOpen(item, row.gen) && cryst !== row.gen) return fail('craft.err.crystSide');
         // If the side of the guaranteed modifier is full, the removal comes from that side (otherwise it would not fit).
-        const out = removeOne(item, rnd, slotOpen(item, row.gen) ? undefined : row.gen);
+        const out = removeOne(item, rnd, cryst ?? (slotOpen(item, row.gen) ? undefined : row.gen));
         if (!out) return fail('craft.err.noRemovable');
         removed.push(out);
       } else item.rarity = 'rare';

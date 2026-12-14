@@ -47,11 +47,12 @@ function browserFallback(): ExiladoBridge {
       candidates: async () => [],
       pick: async () => null,
     },
-    env: { onUpdate: noop },
+    env: { onUpdate: noop, keyCapture: () => undefined },
     clipboard: { write: async (t) => (await navigator.clipboard?.writeText(t), true) },
     files: {
       saveExport: async (name) => name,
       openExports: async () => '',
+      exportCharacterData: async () => '',
       openItemLog: async () => false,
       openExternal: async (url) => (window.open(url, '_blank'), true),
     },
@@ -66,6 +67,7 @@ function browserFallback(): ExiladoBridge {
       get: async () => null,
       check: async () => ({ state: 'none', current: '0.0.0', kind: 'dev' }),
       install: async () => {},
+      restart: async () => {},
       onStatus: noop,
     },
     macros: { onShow: noop, run: () => {}, close: () => {}, size: () => {} },
@@ -147,13 +149,13 @@ function browserFallback(): ExiladoBridge {
     // Browser test: #/tree?demo=1.
     tree: {
       onShow: (cb) => {
-        const fire = () => cb({ zoom: 1, gameHeight: window.innerHeight });
+        const fire = () => cb({ zoom: 1, gameHeight: window.innerHeight, gameWidth: window.innerWidth });
         const t = setTimeout(fire, 0);
         window.addEventListener('resize', fire);
         return () => (clearTimeout(t), window.removeEventListener('resize', fire));
       },
       onKey: (cb) => {
-        const keys: Record<string, import('../../../../ipc/types').TreeKey> = { q: 'prev', e: 'next', '=': 'zoomIn', '+': 'zoomIn', '-': 'zoomOut', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        const keys: Record<string, import('../../../../ipc/types').TreeKey> = { q: 'prev', e: 'next', '=': 'zoomIn', '+': 'zoomIn', '-': 'zoomOut', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'cancel' };
         const fn = (ev: KeyboardEvent) => {
           const k = keys[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key];
           if (k) cb(ev.shiftKey && /^(up|down|left|right)$/.test(k) ? (`${k}Fast` as import('../../../../ipc/types').TreeKey) : k);
@@ -164,6 +166,7 @@ function browserFallback(): ExiladoBridge {
       onPan: () => () => {},
       setRects: () => {},
       saveView: () => {},
+      setCapture: () => {},
       close: () => {},
       resetPosition: () => {},
     },
@@ -231,6 +234,8 @@ function browserFallback(): ExiladoBridge {
           return { ok: true as const, data: build };
         },
         fromProfile: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        exportPlanner: async () => ({ ok: true as const, data: { error: 'no-game-folder' as const } }),
+        translateNotes: async () => ({ ok: true as const, data: null }),
         stop: async () => {
           build = null;
           write(OFF, true);
@@ -291,6 +296,7 @@ function browserFallback(): ExiladoBridge {
       undo: async () => ({ error: 'no-game-folder' as const }),
       resetLook: async () => ({ error: 'no-game-folder' as const }),
       reset: async () => ({ error: 'no-game-folder' as const }),
+      buildRules: async () => ({ error: 'no-game-folder' as const }),
       apply: async () => ({ error: 'no-game-folder' as const }),
       fetchUpdate: async () => ({ error: 'no-game-folder' as const }),
       sounds: async () => ({ game: false, custom: [] }),
@@ -344,6 +350,10 @@ function browserFallback(): ExiladoBridge {
       dragStart: () => {},
       dragEnd: () => {},
       resetPosition: () => {},
+    },
+    profit: {
+      watch: () => {},
+      onDrop: noop,
     },
     hud: {
       sendState: (s) => hudPost('state', s),

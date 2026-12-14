@@ -1,6 +1,6 @@
 {
   "name": "guia-do-exilado",
-  "version": "0.8.6",
+  "version": "0.9.0-fork.1",
   "scripts": {
     "ng": "ng",
     "content": "node dataParser/build-content.mjs",
@@ -19,6 +19,7 @@
     "test:upgrade-value": "node --no-warnings scripts/test-upgrade-value.mjs",
     "test:league": "node --no-warnings scripts/test-league.mjs",
     "test:profit": "node --no-warnings scripts/test-profit.mjs",
+    "test:profit-session": "node --no-warnings scripts/test-profit-session.mjs",
     "test:craft-odds": "node --no-warnings scripts/test-craft-odds.mjs",
     "test:trials": "node --no-warnings scripts/test-trials.mjs",
     "test:travel": "node --no-warnings scripts/test-hideout-travel.mjs",
@@ -35,6 +36,7 @@
     "test:tree": "node --no-warnings scripts/test-tree-geometry.mjs",
     "test:keys": "node --no-warnings scripts/test-one-press.mjs",
     "test:stash": "node --no-warnings scripts/test-stash-layout.mjs",
+    "test:ninja-prices": "node --no-warnings scripts/test-ninja-prices.mjs",
     "test:layouts": "node --no-warnings scripts/test-zone-layouts.mjs",
     "test:items": "node --no-warnings scripts/test-item-route.mjs",
     "test:anoints": "node --no-warnings scripts/test-anoints.mjs",
@@ -42,6 +44,9 @@
     "test:gems": "node --no-warnings scripts/test-gems.mjs",
     "test:follow": "node --no-warnings scripts/test-follow.mjs",
     "test:follow-import": "node --no-warnings scripts/test-follow-import.mjs",
+    "test:notes-translate": "node --no-warnings scripts/test-notes-translate.mjs",
+    "test:build-planner": "node --no-warnings scripts/test-build-planner.mjs",
+    "test:mobalytics-planner": "node --no-warnings scripts/test-mobalytics-planner.mjs",
     "test:worker": "node --no-warnings scripts/test-pob-worker.mjs",
     "test:obs": "node --no-warnings scripts/test-obs-server.mjs",
     "test:runes": "node --no-warnings scripts/test-runes.mjs",
@@ -60,6 +65,7 @@
     "test:item-parser": "node --no-warnings scripts/test-item-parser.mjs",
     "test:price-filters": "node --no-warnings scripts/test-price-filters.mjs",
     "test:trade-query": "node --no-warnings scripts/test-trade-query.mjs",
+    "test:debug-items": "node --no-warnings scripts/test-debug-items.mjs",
     "test:pob-evaluator": "node --no-warnings scripts/test-pob-evaluator.mjs",
     "test:lootfilter-text": "node --no-warnings scripts/test-lootfilter-text.mjs",
     "test:compare-text": "node --no-warnings scripts/test-compare-text.mjs",
@@ -127,8 +133,8 @@
   "main": "main/src/main.cjs",
   "build": {
     "appId": "br.guiadoexilado.app",
-    "productName": "Guia do Exilado",
-    "copyright": "MIT — Guia do Exilado.",
+    "productName": "Guia do Exilado NuvyTech",
+    "copyright": "MIT — Guia do Exilado (zahduk) e NuvyTech.",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -171,7 +177,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "shortcutName": "Guia do Exilado",
+      "shortcutName": "Guia do Exilado NuvyTech",
       "artifactName": "${productName}-${version}-instalador.${ext}"
     },
     "portable": {

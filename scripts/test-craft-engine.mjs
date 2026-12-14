@@ -313,3 +313,28 @@ console.log('ok (runas presas)');
   assert.equal(E.categoryOf(cls.Bucklers), 'offhand');
   console.log(`ok (${index.classes.length} classes: joias, ossos, soquetes e categorias)`);
 }
+
+// Crystallisation (1.0): Perfect Essence removes only from the omen's side.
+{
+  const sin = E.OMENS.find((o) => o.id === 'om-sin-cryst');
+  const dex = E.OMENS.find((o) => o.id === 'om-dex-cryst');
+  assert.ok(sin && dex, 'presságios de Crystallisation existem');
+  const perf = mats.find((m) => m.tier === 'perfect' && m.row.lvl <= 82);
+  let base = E.apply(fresh(), data, cur('alchemy'), [], rnd).item;
+  if (base.mods.some((m) => m.row.fam === perf.row.fam)) base.mods = base.mods.filter((m) => m.row.fam !== perf.row.fam);
+  const side = perf.row.gen === 1 ? sin : dex;
+  const other = perf.row.gen === 1 ? dex : sin;
+  const okSide = E.apply(base, data, perf, [side], rnd);
+  assert.ok(okSide.ok && okSide.removed[0].row.gen === perf.row.gen, 'remove do lado do presságio');
+  const both = E.apply(base, data, perf, [sin, dex], rnd);
+  assert.equal(both.key, 'craft.err.omenCombo', 'os dois juntos são inválidos');
+  const full = { ...base, mods: [...base.mods] };
+  while (full.mods.filter((m) => m.row.gen === perf.row.gen).length < 3) {
+    const x = E.apply(full, data, cur('exalt'), [perf.row.gen === 1 ? om : E.OMENS.find((o) => o.id === 'om-dex-exal')], rnd);
+    if (!x.ok) break;
+    full.mods = x.item.mods;
+  }
+  if (full.mods.filter((m) => m.row.gen === perf.row.gen).length >= 3) {
+    assert.equal(E.apply(full, data, perf, [other], rnd).key, 'craft.err.crystSide', 'lado garantido cheio com presságio do outro lado recusa');
+  }
+}

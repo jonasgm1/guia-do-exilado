@@ -133,7 +133,8 @@ export interface FollowBuild {
   name: string;
   className: string;
   ascendancy: string;
-  source: { kind: FollowSourceKind; url: string };
+  // docId: Mobalytics document id (its own planner files come from it).
+  source: { kind: FollowSourceKind; url: string; docId?: string };
   importedAt: number;
   notes: string;
   stages: FollowStage[];
@@ -184,6 +185,9 @@ export interface AppConfig {
     next: string;
     pause: string;
     toggleHud: string;
+    // Held: opens the Guide over the game; a quick tap goes on to the game.
+    guideHold: string;
+    openGuide: string;
     omnikey: string;
     hideout: string;
     macroMenu: string;
@@ -207,6 +211,8 @@ export interface AppConfig {
     treeDown: string;
     treeLeft: string;
     treeRight: string;
+    // The game's own passive tree key: only watched (never registered), so the game still gets it.
+    gameTree: string;
   };
   // pos/pinned are changed only by the main process; turns: "<area> <drawing>" -> quarter turns 0-3 and flip.
   layouts: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean; turns?: Record<string, { r: number; f: boolean }> };
@@ -219,8 +225,19 @@ export interface AppConfig {
   gems: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   // --- slot: tree ---
-  // pos = class start offset from the game window centre in DIP; scale 1 = game height / 10000 px per tree unit.
-  tree: { enabled: boolean; pos?: { x: number; y: number } | null; scale?: number; opacity?: number; follow?: boolean; pinned?: boolean };
+  // pos = class start offset from the game window centre in DIP; scale 1 = game height × GAME_TREE.unitPerHeight DIP per tree unit (tree-align.ts).
+  // align = two-click alignment per game window size ("WxH" in DIP), used each time the tree opens (else the automatic place);
+  // withGame = also open/close with the game's own tree key (hotkeys.gameTree), only watched.
+  tree: {
+    enabled: boolean;
+    pos?: { x: number; y: number } | null;
+    scale?: number;
+    opacity?: number;
+    follow?: boolean;
+    pinned?: boolean;
+    align?: Record<string, { pos: { x: number; y: number }; scale: number }>;
+    withGame?: boolean;
+  };
 
   // --- slot: stash ---
   // min is in price.coreCurrency; offsets in game pixels; folders = tabs inside a stash folder (the game draws them lower).
@@ -231,7 +248,8 @@ export interface AppConfig {
 
   // --- slot: follow ---
   // activeId = followed build file in userData/follow; notify = in-game notice when the character reaches a new stage.
-  follow: { enabled: boolean; activeId: string; notify: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
+  // planner = write the stages to the game's Build Planner on import (on by default); filterRules = put the build's bases and gems in the loot filter on import.
+  follow: { enabled: boolean; activeId: string; notify: boolean; pos?: { x: number; y: number } | null; pinned?: boolean; planner?: boolean; filterRules?: boolean };
 
   // --- slot: live ---
   // card = show new listings over the game (off: only the Windows notification); pos/pinned are changed by the main process.
@@ -241,7 +259,7 @@ export interface AppConfig {
   pob: PobConfig;
   macros: { items: ChatMacro[] };
   updates: { autoCheck: boolean };
-  ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; };
+  ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** DeepL API Free key: translates the build notes to Portuguese. Never logged. */ deeplKey?: string; };
   window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
   itemInfo: { enabled: boolean; omnikey: boolean };
@@ -353,18 +371,32 @@ export interface HudQuestItem {
   verb: QuestVerb;
 }
 
-export type WidgetKind = 'alarm' | 'note';
+export type WidgetKind = 'alarm' | 'note' | 'profit';
+
+// Mini HUD of the profit session: values already formatted by the main window.
+export interface WidgetProfit {
+  name: string;
+  time: string;
+  maps: number;
+  mapsHour: string;
+  profit: string;
+  perHour: string;
+  neg: boolean;
+}
 
 export interface WidgetSnapshot {
   alarmOverlay: boolean;
   // `at`: set for a time of day (no pause or restart).
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];
   notes: { id: string; title: string; text: string; icon: string; tasks: { id: string; text: string; done: boolean }[] }[];
+  // Null when the HUD is off or there is no active session.
+  profit: WidgetProfit | null;
 }
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
   | { type: 'alarm-close' }
+  | { type: 'profit-close' }
   | { type: 'note-unpin'; id: string }
   | { type: 'note-close' }
   | { type: 'note-task'; id: string; taskId: string };

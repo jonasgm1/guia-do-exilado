@@ -6,6 +6,7 @@ import { ToolsService } from './tools.service';
 import { SideNavComponent, SideNavItem } from '../ui/side-nav.component';
 import { ComingSoonComponent } from './coming-soon.component';
 import { ProfitComponent } from '../profit/profit.component';
+import { ProfitComponent as ProfitSessionComponent } from './profit.component';
 import { MacrosComponent } from '../macros/macros.component';
 import { AlarmsComponent } from '../alarms/alarms.component';
 import { CraftComponent } from '../craft/craft.component';
@@ -24,7 +25,7 @@ const TAB_IDS: Tab[] = ['league', 'trials', 'macros', 'craft', 'anoints', 'live'
 
 @Component({
   selector: 'app-tools',
-  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, ProfitComponent, AnointsComponent, LiveSearchComponent, LeagueComponent, TrialsComponent],
+  imports: [SideNavComponent, AlarmsComponent, CraftComponent, NotesComponent, TradesComponent, MacrosComponent, ComingSoonComponent, ProfitComponent, ProfitSessionComponent, AnointsComponent, LiveSearchComponent, LeagueComponent, TrialsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tools.component.html',
   styleUrl: './tools.component.scss',

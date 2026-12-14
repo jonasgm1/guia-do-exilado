@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const shared = require('./shared.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
+const { exportCharacterData } = require('./export-character.cjs');
 const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
 const logSession = require('../host-files/log-session.cjs');
 const obsMirror = require('../server/obs-mirror.cjs');
@@ -55,7 +56,7 @@ function registerAppIpc() {
     if (next.gems && typeof next.gems === 'object') next.gems = { ...next.gems, pos: prev?.gems?.pos ?? null, pinned: prev?.gems?.pinned === true };
 
     // --- slot: tree ---
-    if (next.tree && typeof next.tree === 'object') next.tree = { ...next.tree, pos: prev?.tree?.pos ?? null, scale: prev?.tree?.scale ?? 1, pinned: prev?.tree?.pinned === true };
+    if (next.tree && typeof next.tree === 'object') next.tree = { ...next.tree, pos: prev?.tree?.pos ?? null, scale: prev?.tree?.scale ?? 1, pinned: prev?.tree?.pinned === true, align: prev?.tree?.align ?? {} };
 
     // --- slot: stash ---
 
@@ -79,7 +80,9 @@ function registerAppIpc() {
     if (prev?.ui?.lang !== shared.config?.ui?.lang) trayMenu.applyLang();
     if (prev?.log?.file !== shared.config?.log?.file || prev?.log?.character !== shared.config?.log?.character) void logSession.startWatcher();
     const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
-    if (switched || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
+    // The game tree key watcher follows tree.withGame.
+    const treeWithGame = prev?.tree?.withGame !== shared.config?.tree?.withGame;
+    if (switched || treeWithGame || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
     clipboardWatch.startClipboardWatch();
     const layoutChanged = (prev?.hud?.layout || 'panel') !== (shared.config?.hud?.layout || 'panel');
     if (layoutChanged || prev?.hud?.scale !== shared.config?.hud?.scale || JSON.stringify(prev?.hud?.sizes) !== JSON.stringify(shared.config?.hud?.sizes)) {
@@ -125,6 +128,9 @@ function registerAppIpc() {
   ipcMain.handle('state:set', (_e, data) => {
     return shared.stateStore.write(data);
   });
+  ipcMain.on('env:key-capture', (e, on) => {
+    if (e.sender === shared.mainWin?.webContents) shared.keyCapture = on === true;
+  });
   ipcMain.handle('clipboard:write', async (_e, text) => {
     await clipboard.writeText(String(text ?? ''));
     return true;
@@ -145,6 +151,7 @@ function registerAppIpc() {
     fs.mkdirSync(exportsDir(), { recursive: true });
     return shell.openPath(exportsDir());
   });
+  ipcMain.handle('export:characterData', () => exportCharacterData(exportsDir()));
   ipcMain.handle('shell:openItemLog', () => {
     const file = itemLogFile();
     if (fs.existsSync(file)) shell.showItemInFolder(file);
@@ -160,6 +167,7 @@ function registerAppIpc() {
   ipcMain.handle('update:get', () => shared.updater?.status ?? null);
   ipcMain.handle('update:check', () => shared.updater?.check());
   ipcMain.handle('update:install', () => shared.updater?.install());
+  ipcMain.handle('update:restart', () => shared.updater?.restart());
 }
 
 Object.assign(exports, { registerAppIpc });

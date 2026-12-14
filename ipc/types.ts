@@ -21,6 +21,11 @@ export interface UpdateStatus {
   current: string;
   kind: 'installed' | 'portable' | 'dev';
   latest?: string;
+  /** True only when the latest release is really newer than the running version. */
+  newer?: boolean;
+  /** Dev only: the checkout on disk has another version; restart to load it. */
+  restartReady?: boolean;
+  next?: string;
   url?: string;
   notes?: string;
   progress?: number;
@@ -565,6 +570,7 @@ export type LootfilterError =
   | 'sound-missing'
   | 'sound-too-big'
   | 'sound-failed'
+  | 'no-build'
   | 'unexpected';
 
 export interface LootfilterTarget {
@@ -596,6 +602,8 @@ export interface LootfilterStatus {
   updateAvailable: boolean;
   pending: boolean;
   localName: string;
+  // Changes the followed build's rules put in the list (still there): Minha build › Destacar no filtro.
+  buildRules: number;
 }
 
 export interface LootfilterStyle {
@@ -657,6 +665,9 @@ export interface ExiladoLootfilterApi {
   resetLook(target: LootfilterTarget): Promise<LootfilterReply<LootfilterView>>;
   undo(index: number): Promise<LootfilterReply<LootfilterView>>;
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
+  // on: the followed build's gear bases and gems join tiers of the filter (as changes; Apply writes them). off: those changes go away.
+  // added = changes made; skipped = bases or named gems with no tier to go to.
+  buildRules(on: boolean): Promise<LootfilterReply<LootfilterView & { added: number; skipped: number }>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;
   fetchUpdate(): Promise<LootfilterReply<{ sent: boolean; command: string }>>;
   sounds(): Promise<LootfilterReply<{ game: boolean; custom: string[] }>>;
@@ -731,8 +742,12 @@ export interface ExiladoPriceApi {
   ): Promise<
     PriceReply<{
       at: number;
+      /** Units of each currency per Divine Orb (rates.exalted = exalted per divine). */
       rates: Record<string, number>;
+      /** Always 'divine': line values are converted to divine in the main process. */
       primary: string;
+      /** The currency poe.ninja quoted the league in (divine, exalted, chaos). */
+      sourcePrimary?: string;
       lines: Record<
         string,
         {
@@ -765,11 +780,14 @@ export interface ExiladoBridge {
     candidates(): Promise<{ file: string; mtime: number; size: number }[]>;
     pick(): Promise<string | null>;
   };
-  env: { onUpdate(cb: (env: EnvInfo) => void): Unsub };
+  // keyCapture: a hotkey field waits for a key, so ESC goes to it instead of closing the Guide.
+  env: { onUpdate(cb: (env: EnvInfo) => void): Unsub; keyCapture(on: boolean): void };
   clipboard: { write(text: string): Promise<boolean> };
   files: {
     saveExport(fileName: string, content: string): Promise<string>;
     openExports(): Promise<string>;
+    /** Writes itens-copiados.txt, personagem.json and build.json to Documents/Guia do Exilado/exportacao, opens it and returns its path. */
+    exportCharacterData(): Promise<string>;
     openItemLog(): Promise<boolean>;
     openExternal(url: string): Promise<boolean>;
   };
@@ -789,6 +807,8 @@ export interface ExiladoBridge {
     get(): Promise<UpdateStatus | null>;
     check(): Promise<UpdateStatus>;
     install(): Promise<void>;
+    /** Dev only: relaunches the app (the checkout on disk has a newer version). */
+    restart(): Promise<void>;
     onStatus(cb: (s: UpdateStatus) => void): Unsub;
   };
   macros: {
@@ -861,6 +881,11 @@ export interface ExiladoBridge {
     dragEnd(kind: WidgetKind): void;
     resetPosition(kind: WidgetKind): void;
   };
+  // Profit session: item copies are only forwarded while a session is active (watch(true)).
+  profit: {
+    watch(on: boolean): void;
+    onDrop(cb: (text: string) => void): Unsub;
+  };
   hud: {
     sendState(s: HudSnapshot): void;
     onState(cb: (s: HudSnapshot) => void): Unsub;
@@ -917,12 +942,15 @@ export interface ExiladoGemsApi {
 }
 
 // --- slot: tree --- (passive tree overlay, #/tree)
+// gameWidth/gameHeight = the game window's inside in DIP.
 export interface TreeShow {
   zoom: number;
   gameHeight: number;
+  gameWidth: number;
 }
 
-export type TreeKey = 'prev' | 'next' | 'zoomIn' | 'zoomOut' | 'up' | 'down' | 'left' | 'right' | 'upFast' | 'downFast' | 'leftFast' | 'rightFast';
+// cancel = Esc during the two-click alignment.
+export type TreeKey = 'prev' | 'next' | 'zoomIn' | 'zoomOut' | 'up' | 'down' | 'left' | 'right' | 'upFast' | 'downFast' | 'leftFast' | 'rightFast' | 'cancel';
 
 // Class start offset from the game centre in DIP.
 export interface TreeViewPatch {
@@ -931,6 +959,8 @@ export interface TreeViewPatch {
   opacity?: number;
   follow?: boolean;
   pinned?: boolean;
+  // Two-click alignment for one game window size (key "WxH" in DIP); view null = forget it.
+  align?: { key: string; view: { pos: { x: number; y: number }; scale: number } | null };
 }
 
 // dx/dy in DIP; end = the drag is over (save the place).
@@ -948,6 +978,8 @@ export interface ExiladoTreeApi {
   // Page px: the mouse is released only over them; every other click goes to the game.
   setRects(rects: { x: number; y: number; w: number; h: number }[]): void;
   saveView(v: TreeViewPatch): void;
+  // On: the whole window takes the mouse (the alignment clicks never reach the game) and Esc cancels instead of closing.
+  setCapture(on: boolean): void;
   close(): void;
   resetPosition(): void;
 }
@@ -1011,6 +1043,21 @@ export interface FollowNoticeGroup {
   supports: string[];
 }
 
+// written = files saved; conflicts = stages not saved because another file (not the app's) has the name.
+// missing: passives with no game id, gems with no game id, slots the planner has no place for; pob2 = PoB2 data was found.
+export type FollowPlannerResult =
+  | { error: 'no-build' | 'no-game-folder' | 'empty' | 'write-failed' }
+  | {
+      written: number;
+      files: string[];
+      conflicts: number;
+      folder: string;
+      missing: { passives: number; gems: string[]; slots: string[]; ascendancy: string };
+      pob2: boolean;
+      // mobalytics = the files Mobalytics itself makes for this build (the game's ids); app = the app's own generator.
+      source: 'mobalytics' | 'app';
+    };
+
 export interface ExiladoFollowApi {
   // Main window. input = PoB code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics, poe2db, pastebin, rentry); saves it and makes it the followed build.
   import(input: string): Promise<FollowReply<FollowBuild>>;
@@ -1022,6 +1069,10 @@ export interface ExiladoFollowApi {
   setStageSkip(stageId: string, skipped: boolean): Promise<FollowReply<FollowBuild>>;
   // Upgrader › Minhas builds: follows that build (it is the same build in both places).
   fromProfile(profileId: string): Promise<FollowReply<FollowBuild>>;
+  // Main window: one file per stage in the game's BuildPlanner folder (Documents). Only the app's own files are replaced.
+  exportPlanner(): Promise<FollowReply<FollowPlannerResult>>;
+  // Main window: build notes in English -> Portuguese (gem names kept via `terms`). data is null without a DeepL key or when it could not be translated.
+  translateNotes(text: string, terms: string[]): Promise<FollowReply<string | null>>;
   stop(): Promise<void>;
   onChanged(cb: (build: FollowBuild | null) => void): Unsub;
   publish(state: FollowCardState): void;

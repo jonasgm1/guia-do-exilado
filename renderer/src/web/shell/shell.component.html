@@ -22,12 +22,10 @@
     @if (problem()) {
       <button type="button" class="tool alert" (click)="openProblem()" [title]="problem()! | t" [attr.aria-label]="problem()! | t">!</button>
     }
-    <a class="tool" routerLink="/ajuda" routerLinkActive="active" [title]="'nav.help' | t" [attr.aria-label]="'nav.help' | t">
-      <app-icon name="help" [size]="20" />
-    </a>
     <a class="tool" routerLink="/configuracoes" routerLinkActive="active" [title]="'nav.settings' | t" [attr.aria-label]="'nav.settings' | t">
       <app-icon name="gear" [size]="20" />
     </a>
+    <a class="tool help-btn" routerLink="/ajuda" routerLinkActive="active">{{ 'nav.help' | t }}</a>
   </div>
 </header>
 
@@ -61,7 +59,13 @@
   </div>
 
   @if (updates.status(); as up) {
-    @if (up.state === 'available' || up.state === 'downloading' || up.state === 'installing' || (up.state === 'error' && up.latest)) {
+    @if (up.restartReady) {
+      <div class="st-item update">
+        <app-icon name="download" [size]="15" />
+        <span>{{ 'update.restartReady' | t: { v: up.next ?? '' } }}</span>
+        <button class="link" (click)="updates.restart()">{{ 'update.restart' | t }}</button>
+      </div>
+    } @else if (up.state === 'available' || up.state === 'downloading' || up.state === 'installing' || (up.state === 'error' && up.newer)) {
       <div class="st-item update">
         <app-icon name="download" [size]="15" />
         <span>{{ 'update.available' | t: { v: up.latest ?? '' } }}</span>

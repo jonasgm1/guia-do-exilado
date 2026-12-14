@@ -115,7 +115,7 @@ export interface Material {
 export interface Omen {
   id: string;
   name: string;
-  effect: 'sinistral' | 'dextral' | 'whittling' | 'greater' | 'light' | 'homogenising' | 'putrefaction' | 'echoes' | 'kurgal' | 'amanamu' | 'ulaman';
+  effect: 'sinistral' | 'dextral' | 'whittling' | 'greater' | 'light' | 'homogenising' | 'crystSinistral' | 'crystDextral' | 'putrefaction' | 'echoes' | 'kurgal' | 'amanamu' | 'ulaman';
   // 'reveal' = when revealing desecrated.
   actions: (Action | 'reveal')[];
 }
