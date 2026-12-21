@@ -9,8 +9,14 @@ import { LogWatcherService } from '../background/log-watcher.service';
 import { TimerService } from './timer.service';
 import { ToolsService } from '../tools/tools.service';
 import { RewardsService } from './rewards.service';
-import { guideStyleOf, showsLeague, visibleOptionals } from './guide-style';
+import { guideStyleOf, visibleOptionals } from './guide-style';
+import { MapTrackerService } from '../map-check/map-tracker.service';
+import { SessionTrackerService } from '../map-check/session-tracker.service';
+import { areaKind, formatDuration, playedSecs } from '../map-check/session-core';
+import { hudMode, stripSession, type HudMode } from './hud-strip';
 import type { HudSnapshot } from '../background/models';
+
+const NO_STEP = { actLabel: '', stepTitle: '', stepKind: 'quest' as const, optional: '', bonuses: [] };
 
 // The main window owns the state; this publishes a snapshot to the HUD and runs its commands.
 @Injectable({ providedIn: 'root' })
@@ -24,6 +30,8 @@ export class HudSyncService {
   private i18n = inject(I18n);
   private rewards = inject(RewardsService);
   private log = inject(LogWatcherService);
+  private maps = inject(MapTrackerService);
+  private sessions = inject(SessionTrackerService);
   private injector = inject(Injector);
 
   init(): void {
@@ -33,60 +41,62 @@ export class HudSyncService {
       if (cmd.type === 'next') this.guide.next();
       else if (cmd.type === 'prev') this.guide.prev();
       else if (cmd.type === 'pause') this.timer.togglePause();
-      else if (cmd.type === 'close') this.cfg.patch('hud', { enabled: false });
     });
   }
 
   snapshot(): HudSnapshot {
-    const step = this.guide.current();
-    const reason = this.timer.pauseReason();
     const cfg = this.cfg.config();
-    // Entered the area of an optional of the step (e.g. Mud Burrow): it becomes the objective until leaving it.
     const here = this.log.areaId();
-    const style = guideStyleOf(cfg.guide.style);
-    const shown = visibleOptionals(step, style);
-    const focus = here ? shown.find((o) => typeof o !== 'string' && o.area === here) : undefined;
-    const focusInfo = focus ? this.rewards.optional(focus) : null;
-    const bonuses = step ? this.rewards.bonusesOf(step).filter((b) => !focus || b.area === here) : [];
-    const focusItems = focusInfo ? this.rewards.withoutBonuses({ items: focusInfo.reward }, bonuses).items : [];
-    // Extra line on top of the usual optionals: the step's area, or the optional side area being played (not a stale log area).
-    const leagueInfo = showsLeague(style) ? this.rewards.leagueOf(focus ? here : step?.area) : undefined;
-    const league = leagueInfo && { ...leagueInfo, league: true };
-    const town = !!step && (step.kind === 'town' || /town/i.test(step.area ?? '')) && !focus;
-    const favs = cfg.regex.saved.filter((x) => x.fav && x.variants.length).length;
+    const mode = hudMode(here, this.guide.finished());
+    const level = { char: this.level.charLevel(), area: this.level.areaLevel(), diff: this.level.diffLabel(), state: this.level.state() };
+    const under = (this.level.diff() ?? 0) < 0 && (level.state === 'warn' || level.state === 'danger');
     return {
-      actLabel: step ? this.i18n.actLabel(step.act) : '',
-      areaName: focus && here ? this.data.areaName(here) : step ? this.data.areaName(step.area) : this.i18n.t('hud.waiting'),
-      stepTitle: focusInfo ? focusInfo.text : step ? this.data.localize(step.title) : '',
-      stepKind: focus ? 'optional' : (step?.kind ?? 'quest'),
-      stepNotes: focus ? [] : (step?.notes ?? []),
-      optionals: [...(league ? [league] : []), ...(focus ? [] : shown.map((o) => this.rewards.optionalOf(step!, o)))],
-      rewards: focusInfo ? (focusItems.length ? [{ items: focusItems }] : []) : step ? this.rewards.forStep(step) : [],
-      bonuses: bonuses.map((b) => ({ title: b.title, where: this.rewards.bonusPlace(b, this.data.areaName(focus && here ? here : step?.area)), items: this.rewards.questItems(b) })),
-      destination: !focus && step?.target ? this.data.areaName(step.target) : '',
-      optionalFocus: !!focus,
-      vendorTip: town && favs ? { count: favs, key: cfg.hotkeys.regexMenu || '' } : undefined,
-      progress: this.i18n.t('campaign.step', { n: this.guide.index() + 1, total: this.guide.steps().length }),
-      hasPrev: this.guide.hasPrev(),
-      // On the last step the arrow finishes the campaign, so it stays on until then.
-      hasNext: !!step && (this.guide.hasNext() || !this.guide.finished()),
-      timer: {
-        enabled: cfg.timer.enabled && cfg.hud.showTimers,
-        total: this.timer.totalLabel(),
-        act: this.timer.actLabel(),
-        state: this.timer.status(),
-        reason: reason ? this.i18n.t('timer.reason.' + reason) : '',
-      },
-      level: {
-        char: this.level.charLevel(),
-        area: this.level.areaLevel(),
-        diff: this.level.diffLabel(),
-        state: this.level.state(),
-        recommended: this.level.recommended(),
-      },
+      mode,
+      ...(mode === 'campaign' ? this.campaign(here) : { ...NO_STEP, areaName: this.placeName(here), session: this.session(mode) }),
+      timer: { enabled: cfg.timer.enabled && cfg.hud.showTimers, total: this.timer.totalLabel(), state: this.timer.status() },
+      level,
+      alert: under ? `${here}|${level.char}` : '',
       alarms: this.tools.hudAlarms(),
       opacity: cfg.hud.opacity,
-      layout: cfg.hud.layout === 'bar' ? 'bar' : 'panel',
+      top: cfg.hud.y < 50,
+    };
+  }
+
+  private campaign(here: string | null) {
+    const step = this.guide.current();
+    // Entered the area of an optional of the step (e.g. Mud Burrow): it becomes the objective until leaving it.
+    const shown = visibleOptionals(step, guideStyleOf(this.cfg.config().guide.style));
+    const focus = here ? shown.find((o) => typeof o !== 'string' && o.area === here) : undefined;
+    const bonuses = step ? this.rewards.bonusesOf(step).filter((b) => !focus || b.area === here) : [];
+    const area = focus && here ? here : step?.area;
+    return {
+      actLabel: step ? this.i18n.actLabel(step.act) : '',
+      areaName: area ? this.data.areaName(area) : '',
+      stepTitle: focus ? this.rewards.optional(focus).text : step ? this.data.localize(step.title) : '',
+      stepKind: focus ? ('optional' as const) : (step?.kind ?? ('quest' as const)),
+      optional: !focus && step && shown.length ? this.rewards.optionalOf(step, shown[0]).text : '',
+      bonuses: bonuses.map((b) => ({ title: b.title, where: this.rewards.bonusPlace(b, this.data.areaName(area)), items: this.rewards.questItems(b) })),
+    };
+  }
+
+  private placeName(here: string | null): string {
+    const map = this.maps.current();
+    if (map) return this.data.gameName(map.name, 'areas');
+    return here && areaKind(here) === 'hideout' ? this.i18n.t('hud.hideout') : here ? this.data.areaName(here) : '';
+  }
+
+  // The session signal changes every second of play, which also moves the map clock.
+  private session(mode: HudMode): HudSnapshot['session'] {
+    const s = this.sessions.current();
+    if (!s) return undefined;
+    const run = this.maps.liveRun();
+    const sum = stripSession(this.sessions.currentMaps(), run?.at ?? null);
+    return {
+      played: formatDuration(playedSecs(s)),
+      mapTime: mode === 'map' && run ? formatDuration(run.secs) : '',
+      avg: sum.avgSecs ? formatDuration(sum.avgSecs) : '',
+      maps: sum.maps,
+      deaths: s.deaths,
     };
   }
 }

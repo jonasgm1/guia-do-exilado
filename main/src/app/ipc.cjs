@@ -7,7 +7,7 @@ const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
 const { exportCharacterData } = require('./export-character.cjs');
-const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
+const { applyZoom, appZoom } = require('../windowing/zoom.cjs');
 const logSession = require('../host-files/log-session.cjs');
 const obsMirror = require('../server/obs-mirror.cjs');
 const clipboardWatch = require('../shortcuts/clipboard-watch.cjs');
@@ -62,10 +62,6 @@ function registerAppIpc() {
     // Fields the main process acts on (log file, OBS key, PoB folder) are checked before saving.
     const next = sanitizeConfig(raw, prev);
     if (!next) return false;
-    // The HUD position is saved by the main process on drag end; the UI's copy must not restore the old one.
-    if (prev?.hud?.pos && next.hud && typeof next.hud === 'object') {
-      next.hud = { ...next.hud, pos: prev.hud.pos, posH: prev.hud.posH, posW: prev.hud.posW, posV: prev.hud.posV };
-    }
     if (next.layouts && typeof next.layouts === 'object') next.layouts = { ...next.layouts, pos: prev?.layouts?.pos ?? null, pinned: prev?.layouts?.pinned === true };
     // --- slot: gems ---
     if (next.gems && typeof next.gems === 'object') next.gems = { ...next.gems, pos: prev?.gems?.pos ?? null, pinned: prev?.gems?.pinned === true };
@@ -108,8 +104,7 @@ function registerAppIpc() {
     const treeWithGame = prev?.tree?.withGame !== shared.config?.tree?.withGame;
     if (switched || treeWithGame || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
     clipboardWatch.startClipboardWatch();
-    const layoutChanged = (prev?.hud?.layout || 'panel') !== (shared.config?.hud?.layout || 'panel');
-    if (layoutChanged || prev?.hud?.scale !== shared.config?.hud?.scale || JSON.stringify(prev?.hud?.sizes) !== JSON.stringify(shared.config?.hud?.sizes)) {
+    if (prev?.hud?.scale !== shared.config?.hud?.scale || JSON.stringify(prev?.hud?.sizes) !== JSON.stringify(shared.config?.hud?.sizes)) {
       for (const w of overlays.overlayWindows()) applyZoom(w);
       widgets.resizeWidgets();
       layoutWindow.resizeLayoutWindow();
@@ -136,15 +131,6 @@ function registerAppIpc() {
 
       // --- slot: treq ---
       requestsWindow.resizeRequestsWindow();
-
-      if (shared.hudWin) {
-        const b = shared.hudWin.getBounds();
-        const size = hudSize();
-        // Keep the HUD centered on a layout change and inside the screen.
-        const x = hudWindow.clampHudX(layoutChanged ? b.x + Math.round((b.width - size.width) / 2) : b.x, size.width, b);
-        shared.hudWin.setBounds({ x, y: b.y + b.height - size.height, ...size });
-        hudWindow.saveHudPosition();
-      }
     }
     obsMirror.syncObsServer(prev);
     // --- slot: castles ---
@@ -155,7 +141,7 @@ function registerAppIpc() {
       shared.mainWin.webContents.setZoomFactor(appZoom());
       mainWindow.syncTitleBar();
     }
-    hudWindow.applyHudLock();
+    hudWindow.placeHud();
     shared.lastEnvKey = '';
     gameFocus.pollEnv();
     overlays.broadcastConfig(e.sender);

@@ -205,8 +205,9 @@ export interface AppConfig {
     scale: number;
     // Multiplier on top of `scale` (1 = same as the others).
     sizes: OverlaySizes;
-    layout: HudLayout;
-    position?: { x: number; y: number };
+    // Place on the game window, in % (0 = left/top, 100 = right/bottom).
+    x: number;
+    y: number;
   };
   // Global keys register only with PoE2 in front; from gemSetPrev on, keys are read inside an open overlay and never taken from the game.
   hotkeys: {
@@ -416,28 +417,24 @@ export interface RewardItem {
 export type LevelState = 'none' | 'ok' | 'edge' | 'warn' | 'danger';
 
 export interface HudSnapshot {
+  mode: 'campaign' | 'map' | 'rest';
   actLabel: string;
   areaName: string;
   stepTitle: string;
   stepKind: StepKind;
-  stepNotes: string[];
-  optionals: { text: string; reward: RewardItem[]; league?: boolean }[];
-  rewards: { from?: string; items: RewardItem[] }[];
+  optional: string;
   bonuses: { title: string; where: string; items: HudQuestItem[] }[];
-  destination: string;
-  optionalFocus?: boolean;
-  vendorTip?: { count: number; key: string };
-  progress: string;
-  hasPrev: boolean;
-  hasNext: boolean;
-  timer: { enabled: boolean; total: string; act: string; state: 'idle' | 'running' | 'paused' | 'finished'; reason: string };
-  level: { char: number | null; area: number | null; diff: string; state: LevelState; recommended: string };
+  // Maps and hideout only, with a session open; mapTime is empty outside a map.
+  session?: { played: string; mapTime: string; avg: string; maps: number; deaths: number };
+  timer: { enabled: boolean; total: string; state: 'idle' | 'running' | 'paused' | 'finished' };
+  level: { char: number | null; area: number | null; diff: string; state: LevelState };
+  // Changes with the area and level, so the "below the area level" notice shows again; empty = no notice.
+  alert: string;
   alarms: { label: string; time: string; ringing: boolean; paused: boolean }[];
   opacity: number;
-  layout: HudLayout;
+  // Anchored to the top half of the screen: extra lines grow downwards.
+  top: boolean;
 }
-
-export type HudLayout = 'panel' | 'bar';
 
 export type QuestVerb = 'use' | 'give' | 'take' | 'place' | 'sacrifice';
 

@@ -11,12 +11,8 @@ function overlayZoom() {
   return Math.max(0.4, Math.min(3, (bounds.height / 1080) * BASE_SCALE * user));
 }
 
-// Taller than the panel usually is: a step with two quest item bonuses plus an alarm needs ~330.
-const BASE_HUD = { width: 440, height: 360 };
-// Same width as the game's XP bar (~0.6 x screen height); was 1480 until 0.8.3.
-// Taller than the bar usually is (it sticks to the bottom): wrapped rewards, optionals and alarms need up to ~290.
-const BASE_HUD_BAR = { width: 940, height: 300 };
-const OLD_BAR_WIDTH = 1480;
+// Room for the strip, its second line and the notice; the window is transparent and lets every click through.
+const BASE_HUD = { width: 1100, height: 100 };
 
 const SIZE_MIN = 0.6;
 const SIZE_MAX = 2.0;
@@ -30,16 +26,9 @@ function kindZoom(kind) {
   return overlayZoom() * overlaySize(kind);
 }
 
-// Width the saved position was taken with (positions saved before posW used the old bar).
-function savedHudWidth(hud) {
-  if (hud?.posW) return hud.posW;
-  return hud?.layout === 'bar' ? Math.round(OLD_BAR_WIDTH * kindZoom('hud')) : hudSize().width;
-}
-
 function hudSize() {
   const z = kindZoom('hud');
-  const base = shared.config?.hud?.layout === 'bar' ? BASE_HUD_BAR : BASE_HUD;
-  return { width: Math.round(base.width * z), height: Math.round(base.height * z) };
+  return { width: Math.round(BASE_HUD.width * z), height: Math.round(BASE_HUD.height * z) };
 }
 
 const ITEM_SCALE = 0.7;
@@ -128,4 +117,4 @@ function applyZoom(win) {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoomOf(win));
 }
 
-Object.assign(exports, { appZoom, hudSize, savedHudWidth, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, macroWidth, regexWidth, itemZoom });
+Object.assign(exports, { appZoom, hudSize, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, macroWidth, regexWidth, itemZoom });

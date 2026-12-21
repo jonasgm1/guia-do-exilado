@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import type { HudLayout, OverlaySizeKind } from '../background/models';
+import type { OverlaySizeKind } from '../background/models';
 import { bridge } from '../background/bridge';
 import { ConfigService, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, OVERLAY_SIZE_MAX, OVERLAY_SIZE_MIN, clampOverlayScale } from '../background/config.service';
 import { IconComponent } from '../ui/icon.component';
@@ -176,14 +176,8 @@ export class SettingsOverlaysComponent {
     { value: 'side', label: this.i18n.t('set.ov.comparePos.side') },
   ]);
 
-  protected readonly layoutOptions = computed<SelectOption[]>(() => [
-    { value: 'panel', label: this.i18n.t('settings.hudLayout.panel') },
-    { value: 'bar', label: this.i18n.t('settings.hudLayout.bar') },
-  ]);
-
-  // The main process resizes the window.
-  protected setLayout(layout: HudLayout): void {
-    this.cfg.patch('hud', { layout: layout === 'bar' ? 'bar' : 'panel' });
+  protected setHudPlace(axis: 'x' | 'y', v: number | string): void {
+    this.cfg.patch('hud', { [axis]: Math.max(0, Math.min(100, Number(v) || 0)) });
   }
 
   protected setAlarmOverlay(ev: Event): void {
@@ -214,7 +208,7 @@ export class SettingsOverlaysComponent {
   }
 
   protected resetPosition(kind: 'hud' | 'alarm' | 'note' | 'layouts' | 'gems' | 'runes' | 'follow'): void {
-    if (kind === 'hud') bridge.hud.resetPosition();
+    if (kind === 'hud') this.cfg.patch('hud', { x: 50, y: 97 });
     else if (kind === 'layouts') bridge.layouts.resetPosition();
     else if (kind === 'gems') bridge.gems.resetPosition();
     else if (kind === 'runes') bridge.runes.resetPosition();

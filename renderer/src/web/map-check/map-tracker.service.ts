@@ -104,6 +104,13 @@ export class MapTrackerService {
     this.open = { run, since: now };
   }
 
+  // The map being run, with the time of this trip already added.
+  liveRun(): { at: number; secs: number } | null {
+    if (!this.open) return null;
+    const { run, since } = this.open;
+    return { at: run.at, secs: run.secs + Math.round((Date.now() - since) / 1000) };
+  }
+
   // Game closed inside a map: the log says nothing more, so the trip ends now.
   flush(): void {
     this.closeOpen();

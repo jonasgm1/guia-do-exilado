@@ -378,11 +378,6 @@ contextBridge.exposeInMainWorld('exilado', {
     onState: on('hud:state'),
     ready: () => ipcRenderer.send('hud:ready'),
     onRequestState: on('hud:request-state'),
-    command: (cmd) => ipcRenderer.send('hud:command', cmd),
     onCommand: on('hud:command'),
-    setRects: (rects) => ipcRenderer.send('hud:rects', rects),
-    dragStart: () => ipcRenderer.send('hud:drag-start'),
-    dragEnd: () => ipcRenderer.send('hud:drag-end'),
-    resetPosition: () => ipcRenderer.send('hud:reset-position'),
   },
 });

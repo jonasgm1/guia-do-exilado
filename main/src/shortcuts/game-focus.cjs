@@ -9,6 +9,7 @@ const overlays = require('../windowing/overlays.cjs');
 const overlayLifecycle = require('../windowing/overlay-lifecycle.cjs');
 const regexMenu = require('../windowing/regex-menu.cjs');
 const layoutWindow = require('../windowing/layout-window.cjs');
+const hudWindow = require('../windowing/hud-window.cjs');
 const overlayExclusive = require('../windowing/overlay-exclusive.cjs');
 
 const awayHidden = new Set();
@@ -344,13 +345,16 @@ function pollEnv() {
     const onlyWithGame = shared.config?.hud?.onlyWithGame !== false;
     const hideOutside = shared.config?.hud?.hideOutsideCampaign !== false;
     const inGame = shared.game.hasArea && !shared.game.atLogin && (!hideOutside || shared.game.campaign);
-    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || shared.dragTimer !== null || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
+    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
     const visible = wanted && inGame && focusOk;
     const key = String(visible);
     if (key !== shared.lastEnvKey) {
       shared.lastEnvKey = key;
-      if (visible) showOverlay(shared.hudWin);
-      else hideOverlay(shared.hudWin);
+      if (visible) {
+        // Again on each show: the game window may have moved or changed resolution.
+        hudWindow.placeHud();
+        showOverlay(shared.hudWin);
+      } else hideOverlay(shared.hudWin);
     }
   }
 }

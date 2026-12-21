@@ -98,9 +98,9 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'HUD' },
       {
         t: 'p',
-        text: 'The current step also shows on top of the game, in a small panel called the **HUD**. Clicks go through the panel: only the buttons take the mouse. Drag it by the small square in the corner and close it with the X.',
+        text: 'The current step also shows on top of the game, in a thin strip called the **HUD**. In maps it shows the map time, the average, the count and the deaths of the session. It has no buttons: every click goes to the game. Position, size and opacity are in Settings → General and interface.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (red when below the area level).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, time and level (red when below the area level).' },
       { t: 'goto', label: 'Open the Campaign', route: '/campanha' },
     ],
   },

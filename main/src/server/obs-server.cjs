@@ -36,9 +36,9 @@ const PAGE = `<!doctype html>
   var layers = {};
   var live = {};
   var size = { w: 16, h: 9 };
-  /* Nobody clicks in OBS: the drag handles and close buttons of the HUD, timer and notes are left out. */
+  /* Nobody clicks in OBS: the drag handles and close buttons of the timer and notes are left out. */
   var LIVE_RULES = [
-    'app-hud .grip, app-hud .hclose, app-widget-alarm .grip, app-widget-alarm .close, app-widget-note .grip, app-widget-note .close { display: none !important; }',
+    'app-widget-alarm .grip, app-widget-alarm .close, app-widget-note .grip, app-widget-note .close { display: none !important; }',
     /* A canvas is not replayed: the tree sends a copy of its drawing as an image that only OBS shows. */
     'app-tree-overlay .obs-frame { display: block !important; }',
     /* The whiteboard toolbar stays on the streamer's screen; only the drawing goes on stream. */

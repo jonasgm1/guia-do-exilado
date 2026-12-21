@@ -8,18 +8,11 @@
   }
   @case ('hud') {
     <div class="hud">
-      <div class="hud-top">
-        <span class="hud-title">{{ i18n.actLabel(2) }} · {{ areaName() }}</span>
-        <span class="hud-btns"><i>⠿</i><i>×</i></span>
-      </div>
-      <div class="hud-line"><app-icon name="skull" [size]="18" /><span class="goal">{{ goal() }}</span></div>
-      <div class="hud-line bonus"><span class="arrow">‹</span><app-icon name="gift" [size]="18" /><span>{{ bonus() }}</span><span class="arrow">›</span></div>
-      <div class="hud-line dest"><app-icon name="pin" [size]="18" /><span class="muted">{{ 'hud.destination' | t }} ·</span><b>{{ nextName() }}</b></div>
+      <div class="hud-line"><span class="hud-title">{{ i18n.actLabel(2) }} · {{ areaName() }}</span><app-icon name="skull" [size]="18" /><span class="goal">{{ goal() }}</span></div>
+      <div class="hud-line bonus"><app-icon name="gift" [size]="18" /><span>{{ bonus() }}</span></div>
       <div class="hud-foot">
-        <span><app-icon name="timer" [size]="15" /> {{ total }}</span>
-        <span>{{ 'help.demo.act' | t }} {{ actTime }}</span>
         <span [class.low]="gap() < 0">{{ 'level.char' | t }} {{ run.level }} ({{ gap() }})</span>
-        <span class="route"><app-icon name="map" [size]="15" /> {{ 'hud.viewRoute' | t }}</span>
+        <span><app-icon name="timer" [size]="15" /> {{ total }}</span>
       </div>
     </div>
   }

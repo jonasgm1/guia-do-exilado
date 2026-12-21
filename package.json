@@ -26,6 +26,7 @@
     "test:upgrade": "node --no-warnings scripts/test-upgrade-search.mjs",
     "test:upgrade-value": "node --no-warnings scripts/test-upgrade-value.mjs",
     "test:league": "node --no-warnings scripts/test-league.mjs",
+    "test:hud-strip": "node --no-warnings scripts/test-hud-strip.mjs",
     "test:profit": "node --no-warnings scripts/test-profit.mjs",
     "test:profit-session": "node --no-warnings scripts/test-profit-session.mjs",
     "test:craft-odds": "node --no-warnings scripts/test-craft-odds.mjs",

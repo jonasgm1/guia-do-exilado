@@ -529,12 +529,7 @@ function browserFallback(): ExiladoBridge {
       onState: (cb) => hudOn('state', cb),
       ready: () => hudPost('ready'),
       onRequestState: (cb) => hudOn('ready', cb),
-      command: (c) => hudPost('command', c),
       onCommand: (cb) => hudOn('command', cb),
-      setRects: () => {},
-      dragStart: () => {},
-      dragEnd: () => {},
-      resetPosition: () => {},
     },
   };
 }

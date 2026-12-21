@@ -12,7 +12,7 @@ const SEED_STRINGS: SavedString[] = [
 ];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 22;
+const CONFIG_VERSION = 23;
 
 export const APP_SCALE_DEFAULT = 1;
 
@@ -21,7 +21,7 @@ const DEFAULT_CONFIG: AppConfig = {
   log: { file: null, character: '' },
   guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
-  hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: true, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, layout: 'panel' },
+  hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: false, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, x: 50, y: 97 },
   hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F9', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: '', gameTree: 'P' },
   layouts: { enabled: true, pos: null, pinned: false },
   // New sections and keys need no migration: merge() fills them in.
@@ -330,6 +330,12 @@ export class ConfigService {
       // v22: "show optionals" became a guide style; off = Rush, on or missing = Complete.
       const { showOptionals, ...guide } = cfg.guide as AppConfig['guide'] & { showOptionals?: unknown };
       cfg = { ...cfg, version: 22, guide: { ...guide, style: showOptionals === false ? 'rush' : 'complete' } };
+      await bridge.config.set(cfg);
+    }
+    if ((cfg.version ?? 1) < 23) {
+      // v23: the HUD became a strip placed in % of the game window, and it also has content in maps and in the hideout.
+      const { pos, posH, posW, posV, layout, ...hud } = cfg.hud as AppConfig['hud'] & Record<'pos' | 'posH' | 'posW' | 'posV' | 'layout', unknown>;
+      cfg = { ...cfg, version: 23, hud: { ...hud, hideOutsideCampaign: false } };
       await bridge.config.set(cfg);
     }
     if (!cfg.regex.seeded) {

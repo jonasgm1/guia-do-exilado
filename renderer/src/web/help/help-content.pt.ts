@@ -98,9 +98,9 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'HUD' },
       {
         t: 'p',
-        text: 'A etapa atual também aparece por cima do jogo, num painel pequeno chamado **HUD**. O clique atravessa o painel: só os botões pegam o mouse. Dá para arrastar pelo quadradinho do canto e fechar no X.',
+        text: 'A etapa atual também aparece por cima do jogo, numa faixa fina chamada **HUD**. Nos mapas ela mostra o tempo do mapa, a média, a quantidade e as mortes da sessão. Ela não tem botões: todo clique vai para o jogo. Posição, tamanho e opacidade ficam em Configurações → Geral e interface.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (em vermelho quando abaixo do nível da área).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, tempo e nível (em vermelho quando abaixo do nível da área).' },
       { t: 'goto', label: 'Abrir a Campanha', route: '/campanha' },
     ],
   },

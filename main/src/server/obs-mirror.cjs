@@ -112,7 +112,6 @@ function focusAllows(win) {
     gameInFront: !!fg.poeFocused,
     mainFocused: !!main && main.isFocused(),
     overlayFocused: !!focused && focused !== main && !focused.isDestroyed() && isAppPage(focused),
-    dragging: !!shared.dragTimer,
   });
 }
 

@@ -296,6 +296,12 @@ for (const [label, guide, want] of [
 
 // Wrong types. Every section must come out with the type of the default.
 // Regression: merge() used to let a non-object value replace a whole default section.
+{
+  const { cfg } = await load({ version: 22, ui: { lang: 'en' }, hud: { enabled: false, opacity: 0.6, hideOutsideCampaign: true, layout: 'bar', pos: { x: 1, y: 2 }, posH: 1, posW: 1, posV: 3 }, regex: { seeded: true, saved: [] } });
+  same([cfg.version, cfg.hud.x, cfg.hud.y, cfg.hud.hideOutsideCampaign], [23, 50, 97, false], 'v23: faixa com posição em % e também fora da campanha');
+  same([cfg.hud.enabled, cfg.hud.opacity], [false, 0.6], 'v23: mantém o que o jogador escolheu');
+  ok(!('pos' in cfg.hud) && !('layout' in cfg.hud), 'v23: posição e formato antigos saem');
+}
 for (const section of ['hud', 'hotkeys', 'regex', 'macros', 'mapInfo', 'price', 'ui', 'obs', 'tree']) {
   for (const bad of ['texto', 5, true, [1, 2]]) {
     const label = `tipo errado ${section}=${JSON.stringify(bad)}`;
@@ -406,7 +412,7 @@ const setCfg = handlers.get('config:set');
 const sender = {};
 ok(typeof setCfg === 'function' && typeof handlers.get('config:get') === 'function', 'ipc: handlers registrados');
 
-shared.config = { hud: { pos: { x: 5, y: 6 }, posH: 'left', enabled: true }, hotkeys: { hideout: 'F5' }, layouts: { pos: { x: 1, y: 2 }, pinned: true } };
+shared.config = { hud: { x: 5, y: 6, enabled: true }, hotkeys: { hideout: 'F5' }, layouts: { pos: { x: 1, y: 2 }, pinned: true } };
 const before = structuredClone(shared.config);
 for (const bad of [null, undefined, [], [1], 'texto', 42, true]) {
   const r = await throwsNot(() => setCfg({ sender }, bad), `ipc: config:set(${JSON.stringify(bad)})`);
@@ -417,9 +423,9 @@ same(writes.length, 0, 'ipc: recusa não grava');
 same(handlers.get('config:get')(), before, 'ipc: config:get devolve a config atual');
 
 {
-  const r = await setCfg({ sender }, { hud: { enabled: true, pos: { x: 999, y: 999 } }, hotkeys: { hideout: 'F5' }, layouts: { pos: null, pinned: false } });
+  const r = await setCfg({ sender }, { hud: { enabled: true, x: 40, y: 3 }, hotkeys: { hideout: 'F5' }, layouts: { pos: null, pinned: false } });
   same(r, true, 'ipc: config válida aceita');
-  same(shared.config.hud.pos, { x: 5, y: 6 }, 'ipc: posição do HUD vem do main, não da tela');
+  same([shared.config.hud.x, shared.config.hud.y], [40, 3], 'ipc: posição do HUD vem das configurações');
   same(shared.config.layouts.pos, { x: 1, y: 2 }, 'ipc: posição dos layouts preservada');
   same(shared.config.layouts.pinned, true, 'ipc: layouts fixado preservado');
   same(writes.at(-1), shared.config, 'ipc: grava o que ficou valendo');

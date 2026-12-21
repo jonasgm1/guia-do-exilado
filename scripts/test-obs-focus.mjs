@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { obsFocusAllows } = require('../main/src/server/obs-focus.cjs');
 
-const base = { detection: true, gameInFront: false, mainFocused: false, overlayFocused: false, dragging: false };
+const base = { detection: true, gameInFront: false, mainFocused: false, overlayFocused: false };
 const cases = [
   // [name, main window?, state, expected]
   ['overlay com o jogo na frente', false, { gameInFront: true }, true],
@@ -13,7 +13,6 @@ const cases = [
   ['overlay com o app na frente (jogo atrás)', false, { mainFocused: true }, false],
   ['overlay com o app na frente durante a troca de janela', false, { mainFocused: true, gameInFront: true }, false],
   ['overlay digitando no preço ou nas runas', false, { overlayFocused: true }, true],
-  ['overlay enquanto arrasta o HUD', false, { dragging: true }, true],
   ['overlay sem detecção de foco (como antes)', false, { detection: false }, true],
   ['overlay sem detecção, app na frente', false, { detection: false, mainFocused: true }, true],
   ['janela principal ativa', true, { mainFocused: true }, true],

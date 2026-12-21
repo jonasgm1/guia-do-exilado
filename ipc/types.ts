@@ -965,12 +965,7 @@ export interface ExiladoBridge {
     onState(cb: (s: HudSnapshot) => void): Unsub;
     ready(): void;
     onRequestState(cb: () => void): Unsub;
-    command(cmd: HudCommand): void;
     onCommand(cb: (cmd: HudCommand) => void): Unsub;
-    setRects(rects: { x: number; y: number; w: number; h: number }[]): void;
-    dragStart(): void;
-    dragEnd(): void;
-    resetPosition(): void;
   };
 }
 
