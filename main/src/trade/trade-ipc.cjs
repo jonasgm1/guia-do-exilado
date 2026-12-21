@@ -4,6 +4,8 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const chat = require('../shortcuts/chat.cjs');
 const tradeAuth = require('./trade-auth.cjs');
+const checkWindow = require('./trade-check-window.cjs');
+const { economyHistory } = require('./economy-history.cjs');
 
 // One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
 let lastWhisperAt = 0;
@@ -31,6 +33,13 @@ function registerTradeIpc() {
     }
   };
   ipcMain.on('price:whisper', (_e, text) => void sendWhisper(text));
+  // Opens the site so the player passes its check by hand; nothing is typed or clicked for them.
+  ipcMain.on('price:open-check', () => {
+    void Promise.resolve()
+      .then(() => checkWindow.openCheck())
+      .then((passed) => passed && shared.trade.forgetFailures())
+      .catch((err) => dlog('trade: verificação não abriu', { msg: err.message }));
+  });
   ipcMain.on('price:log-unmatched', (_e, list) => {
     if (!Array.isArray(list) || !list.length) return;
     const mods = list.slice(0, 60).map((m) => `${String(m?.id ?? '').slice(0, 24)}: ${String(m?.text ?? '').slice(0, 120)}`);
@@ -55,6 +64,7 @@ function registerTradeIpc() {
     }),
   );
   ipcMain.handle('price:ninja', priceCall((league, type, force) => shared.trade.ninja(String(league), String(type), force === true)));
+  ipcMain.handle('price:history', priceCall((league, force) => economyHistory(String(league), force === true)));
 }
 
 Object.assign(exports, { registerTradeIpc, sendWhisper });

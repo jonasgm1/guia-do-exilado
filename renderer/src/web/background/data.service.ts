@@ -107,7 +107,7 @@ export class DataService {
       /* no translation: stays in English */
     }
     this.mapMods.set([
-      ...MAP_PROP_MODS.map((p) => ({ id: p.id, type: 'props' as const, patterns: [], prop: p.key })),
+      ...MAP_PROP_MODS.map((p) => ({ id: p.id, type: 'props' as const, patterns: [], prop: p.key, legacy: p.legacy })),
       ...(mapMods.mods as MapModDef[]).map((m) => ({ ...m, legacy: m.id !== '000' && !CURRENT_WAYSTONE_MODS.has(m.id) })),
     ]);
     try {
@@ -153,8 +153,9 @@ export class DataService {
   ptName(en: string, kind?: 'classes' | 'bases' | 'uniques' | 'areas' | 'items' | 'monsters'): string | undefined {
     const n = this.namesPt();
     if (!en) return undefined;
-    if (kind) return n[kind][en];
-    return n.uniques[en] ?? n.items[en] ?? n.monsters[en] ?? n.bases[en] ?? n.classes[en] ?? n.areas[en];
+    const find = (name: string) => (kind ? n[kind][name] : (n.uniques[name] ?? n.items[name] ?? n.monsters[name] ?? n.bases[name] ?? n.classes[name] ?? n.areas[name]));
+    // A name newer than the app's catalogs keeps the key of its PoE2DB address, which has no apostrophe.
+    return find(en) ?? (en.includes("'") ? find(en.replace(/'/g, '')) : undefined);
   }
 
   gameName(en: string, kind?: 'classes' | 'bases' | 'uniques' | 'areas' | 'items' | 'monsters'): string {

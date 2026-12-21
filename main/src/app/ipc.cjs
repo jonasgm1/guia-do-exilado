@@ -3,6 +3,7 @@ const path = require('node:path');
 const { app, ipcMain, clipboard, shell } = require('electron');
 const fs = require('node:fs');
 const shared = require('./shared.cjs');
+const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
 const { exportCharacterData } = require('./export-character.cjs');
@@ -14,6 +15,7 @@ const gameFocus = require('../shortcuts/game-focus.cjs');
 const hotkeys = require('../shortcuts/hotkeys.cjs');
 const hudWindow = require('../windowing/hud-window.cjs');
 const overlays = require('../windowing/overlays.cjs');
+const mainWindow = require('../windowing/main-window.cjs');
 const trayMenu = require('../windowing/tray.cjs');
 const widgets = require('../windowing/widgets.cjs');
 const layoutWindow = require('../windowing/layout-window.cjs');
@@ -35,6 +37,17 @@ const followWindow = require('../windowing/follow-window.cjs');
 // --- slot: live ---
 const liveWindow = require('../windowing/live-window.cjs');
 
+// --- slot: castles ---
+const castlesWindow = require('../windowing/castles-window.cjs');
+const castlesIpc = require('../castles/castles-ipc.cjs');
+
+// --- slot: treq ---
+const requestsWindow = require('../windowing/requests-window.cjs');
+const tradeRequestsIpc = require('../trade/trade-requests-ipc.cjs');
+
+// --- slot: whiteboard ---
+const { keepToolbarFields } = require('../whiteboard/whiteboard-data.cjs');
+
 // --- slot: anoints ---
 const anointsIpc = require('../anoints/anoints-ipc.cjs');
 
@@ -44,9 +57,11 @@ function exportsDir() {
 
 function registerAppIpc() {
   ipcMain.handle('config:get', () => shared.config);
-  ipcMain.handle('config:set', (e, next) => {
+  ipcMain.handle('config:set', (e, raw) => {
     const prev = shared.config;
-    if (!next || typeof next !== 'object' || Array.isArray(next)) return false;
+    // Fields the main process acts on (log file, OBS key, PoB folder) are checked before saving.
+    const next = sanitizeConfig(raw, prev);
+    if (!next) return false;
     // The HUD position is saved by the main process on drag end; the UI's copy must not restore the old one.
     if (prev?.hud?.pos && next.hud && typeof next.hud === 'object') {
       next.hud = { ...next.hud, pos: prev.hud.pos, posH: prev.hud.posH, posW: prev.hud.posW, posV: prev.hud.posV };
@@ -69,6 +84,15 @@ function registerAppIpc() {
     // --- slot: live ---
     if (next.live && typeof next.live === 'object') next.live = { ...next.live, pos: prev?.live?.pos ?? null, pinned: prev?.live?.pinned === true };
 
+    // --- slot: castles ---
+    if (next.castles && typeof next.castles === 'object') next.castles = { ...next.castles, pos: prev?.castles?.pos ?? null, pinned: prev?.castles?.pinned === true };
+
+    // --- slot: treq ---
+    if (next.tradeRequests && typeof next.tradeRequests === 'object') next.tradeRequests = { ...next.tradeRequests, pos: prev?.tradeRequests?.pos ?? null, pinned: prev?.tradeRequests?.pinned === true };
+
+    // --- slot: whiteboard ---
+    if (next.whiteboard && typeof next.whiteboard === 'object') next.whiteboard = keepToolbarFields(next.whiteboard, prev?.whiteboard);
+
     // --- slot: anoints ---
     // A save built just before the omnikey count arrived keeps the new count.
     if (next.anoints && typeof next.anoints === 'object' && anointsIpc.staleStock(next.anoints.stock)) {
@@ -79,7 +103,7 @@ function registerAppIpc() {
     shared.configStore.write(shared.config);
     if (prev?.ui?.lang !== shared.config?.ui?.lang) trayMenu.applyLang();
     if (prev?.log?.file !== shared.config?.log?.file || prev?.log?.character !== shared.config?.log?.character) void logSession.startWatcher();
-    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
+    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow', 'whiteboard'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
     // The game tree key watcher follows tree.withGame.
     const treeWithGame = prev?.tree?.withGame !== shared.config?.tree?.withGame;
     if (switched || treeWithGame || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
@@ -107,6 +131,12 @@ function registerAppIpc() {
       // --- slot: live ---
       liveWindow.resizeLiveWindow();
 
+      // --- slot: castles ---
+      castlesWindow.resizeCastlesWindow();
+
+      // --- slot: treq ---
+      requestsWindow.resizeRequestsWindow();
+
       if (shared.hudWin) {
         const b = shared.hudWin.getBounds();
         const size = hudSize();
@@ -117,7 +147,14 @@ function registerAppIpc() {
       }
     }
     obsMirror.syncObsServer(prev);
-    if (prev?.ui?.appScale !== shared.config?.ui?.appScale && shared.mainWin && !shared.mainWin.isDestroyed()) shared.mainWin.webContents.setZoomFactor(appZoom());
+    // --- slot: castles ---
+    castlesIpc.castlesConfigChanged(prev);
+    // --- slot: treq ---
+    if (prev?.tradeRequests?.card !== shared.config?.tradeRequests?.card) tradeRequestsIpc.tradeRequestsConfigChanged();
+    if (prev?.ui?.appScale !== shared.config?.ui?.appScale && shared.mainWin && !shared.mainWin.isDestroyed()) {
+      shared.mainWin.webContents.setZoomFactor(appZoom());
+      mainWindow.syncTitleBar();
+    }
     hudWindow.applyHudLock();
     shared.lastEnvKey = '';
     gameFocus.pollEnv();
@@ -126,6 +163,8 @@ function registerAppIpc() {
   });
   ipcMain.handle('state:get', () => shared.stateStore.read());
   ipcMain.handle('state:set', (_e, data) => {
+    // Same cap as config:set, so a page bug cannot grow state.json without limit.
+    if (!data || typeof data !== 'object' || JSON.stringify(data).length > 2 * 1024 * 1024) return false;
     return shared.stateStore.write(data);
   });
   ipcMain.on('env:key-capture', (e, on) => {
@@ -147,6 +186,10 @@ function registerAppIpc() {
     fs.writeFileSync(file, bom + String(content ?? ''), 'utf8');
     return file;
   });
+  // Never over a running game: only once it was closed.
+  ipcMain.on('sessions:reveal', () => {
+    if (shared.gameMissing && shared.config?.sessions?.summary !== false) mainWindow.showMain();
+  });
   ipcMain.handle('shell:openExports', () => {
     fs.mkdirSync(exportsDir(), { recursive: true });
     return shell.openPath(exportsDir());
@@ -159,7 +202,7 @@ function registerAppIpc() {
     return true;
   });
   ipcMain.handle('shell:openExternal', (_e, url) => {
-    if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);
+    openExternalHttps(url);
     return true;
   });
   ipcMain.handle('channel:get', () => shared.channel?.status ?? null);

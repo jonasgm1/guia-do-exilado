@@ -1,3 +1,5 @@
+import { TRADE_SEARCH_BASE } from '../../background/trade-site';
+import { tradeSearchUrl } from '../../background/trade-link';
 import type { Listing, NumFilter, PricePlan, RarityOption, StatFilter } from '../filters/interfaces';
 
 const STATUS: Record<Listing, string> = { securable: 'securable', available: 'available', online: 'online', any: 'any' };
@@ -56,12 +58,18 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   setRange('misc_filters', 'gem_level', f.gemLevel);
   setRange('misc_filters', 'gem_sockets', f.gemSockets);
   if (f.unidTier) setRange('misc_filters', 'unidentified_tier', f.unidTier);
+  if (f.areaLevel) setRange('misc_filters', 'area_level', f.areaLevel);
+  if (f.unidentified) set('misc_filters', 'identified', { option: 'false' });
   setRange('map_filters', 'map_tier', f.tier);
-  if (f.corrupted !== 'any') set('misc_filters', 'corrupted', { option: f.corrupted === 'yes' ? 'true' : 'false' });
-  // Like EE2: corrupted once or twice compares with its own kind (not when searching sanctified ones).
-  if (f.corrupted === 'yes' && f.sanctified !== 'yes' && (f.twiceCorrupted === 'yes' || !plan.isWaystone)) set('misc_filters', 'twice_corrupted', { option: f.twiceCorrupted === 'yes' ? 'true' : 'false' });
+  // Like EE2: searching sanctified ones drops "not corrupted" (they would cancel out).
+  if (f.corrupted === 'yes' || (f.corrupted === 'no' && f.sanctified !== 'yes')) set('misc_filters', 'corrupted', { option: f.corrupted === 'yes' ? 'true' : 'false' });
+  // Like EE2: corrupted once or twice compares with its own kind (not when searching sanctified ones); a corrupted-once item sends it even with "any".
+  const twice = f.corrupted === 'yes' || (f.corrupted === 'any' && f.twiceCorrupted === 'no');
+  if (twice && f.sanctified !== 'yes' && (f.twiceCorrupted === 'yes' || !plan.isWaystone)) set('misc_filters', 'twice_corrupted', { option: f.twiceCorrupted === 'yes' ? 'true' : 'false' });
   if (f.mirrored !== 'any') set('misc_filters', 'mirrored', { option: f.mirrored === 'yes' ? 'true' : 'false' });
   if (f.noFractured) set('misc_filters', 'fractured_item', { option: 'false' });
+  // Like EE2: searching unrevealed mods also asks for items that still have them.
+  if (plan.stats.some((s) => s.enabled && s.tradeId === 'pseudo.pseudo_number_of_unrevealed_mods')) set('misc_filters', 'veiled', { option: 'true' });
   if (f.sanctified === 'yes') set('misc_filters', 'sanctified', { option: 'true' });
   else if (f.sanctified === 'no' && f.corrupted !== 'yes') set('misc_filters', 'sanctified', { option: 'false' });
   const cur = f.currency || currencyOption;
@@ -101,4 +109,9 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
     else set('map_filters', s.propKey!, value);
   }
   return { query, sort: { price: 'asc' } };
+}
+
+// Without a search id (the search failed) the site still opens the same search from the address.
+export function searchSiteUrl(league: string, id: string, body: unknown): string {
+  return id ? `${TRADE_SEARCH_BASE}${encodeURIComponent(league)}/${encodeURIComponent(id)}` : tradeSearchUrl(league, body);
 }

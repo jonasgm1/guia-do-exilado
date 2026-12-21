@@ -3,16 +3,19 @@ import { ConfigService, defaultHotkeys } from '../background/config.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { TPipe } from '../i18n/i18n';
 import { HotkeyFieldComponent } from '../ui/hotkey-field.component';
+import { isLayoutKey } from '../ui/key-label';
 import { assignHotkey } from '../ui/hotkey-swap';
 import { hotkeyState, type HotkeyId } from '../ui/hotkey-state';
 import { IconComponent } from '../ui/icon.component';
-import { HOTKEY_MOMENTS, TOP_HOTKEYS, hasConflict } from './help-hotkeys';
+import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
+import { EXPERIMENTAL_HOTKEYS, HOTKEY_MOMENTS, TOP_HOTKEYS, hasConflict } from './help-hotkeys';
+import { bridge } from '../background/bridge';
 
 const RESET_CONFIRM_MS = 4000;
 
 @Component({
   selector: 'app-help-start',
-  imports: [TPipe, IconComponent, HotkeyFieldComponent],
+  imports: [TPipe, IconComponent, HotkeyFieldComponent, SlideIndicatorDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-start.component.html',
   styleUrl: './help-start.component.scss',
@@ -23,11 +26,17 @@ export class HelpStartComponent {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly top = TOP_HOTKEYS;
-  protected readonly moments = HOTKEY_MOMENTS;
+  // Experimental keys stay out of the list unless experimental.json is there.
+  private readonly experimental = signal(false);
+  protected readonly moments = computed(() => (this.experimental() ? HOTKEY_MOMENTS : HOTKEY_MOMENTS.map((m) => ({ ...m, keys: m.keys.filter((k) => !EXPERIMENTAL_HOTKEYS.has(k)) }))));
   protected readonly activeMoment = signal(HOTKEY_MOMENTS[0].id);
   protected readonly confirmReset = signal(false);
   private readonly defaults = defaultHotkeys();
   private resetTimer = 0;
+
+  constructor() {
+    void bridge.rewardsScan.available().then((on) => this.experimental.set(on === true), () => undefined);
+  }
 
   protected readonly conflicts = computed(() => this.log.env().hotkeyConflicts ?? []);
 
@@ -37,6 +46,10 @@ export class HelpStartComponent {
 
   protected refused(id: HotkeyId): boolean {
     return hasConflict(this.cfg.config().hotkeys[id] ?? '', this.conflicts());
+  }
+
+  protected refusedText(id: HotkeyId): string {
+    return isLayoutKey(this.cfg.config().hotkeys[id]) ? 'help.hk.symbol' : 'help.hk.refused';
   }
 
   protected changed(id: HotkeyId): boolean {

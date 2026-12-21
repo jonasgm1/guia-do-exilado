@@ -4,10 +4,10 @@ export const CLASS_TO_CATEGORY: Record<string, string> = {
   Gloves: 'armour.gloves',
   Boots: 'armour.boots',
   Shields: 'armour.shield',
-  // 1.0 split Shields into three classes; the trade category is assumed unchanged until checked on 11/12.
-  'Tower Shields': 'armour.shield',
-  'Crest Shields': 'armour.shield',
-  Targes: 'armour.shield',
+  // 1.0 split Shields into three classes, each with its own trade category.
+  'Tower Shields': 'armour.towershield',
+  'Crest Shields': 'armour.crestshield',
+  Targes: 'armour.targe',
   Bucklers: 'armour.buckler',
   Foci: 'armour.focus',
   Quivers: 'armour.quiver',
@@ -180,6 +180,11 @@ export function baseRuneSockets(itemClass: string): number {
 // Item level that still counts for the price: wand and staff 81, relic 80, the rest 82.
 export function ilvlCap(itemClass: string): number {
   return itemClass === 'Wands' || itemClass === 'Staves' ? 81 : itemClass === 'Relics' ? 80 : 82;
+}
+
+// Like EE2 (useful item level 1): the item level never sets the price of these.
+export function ilvlIrrelevant(itemClass: string): boolean {
+  return /^(Jewels|Tablets|Waystones|Coins?)$/.test(itemClass);
 }
 
 // The game writes the class sometimes in plural, sometimes singular ("Tablet", "Tablets").

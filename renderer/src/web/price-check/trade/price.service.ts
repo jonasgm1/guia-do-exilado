@@ -4,16 +4,33 @@ import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n } from '../../i18n/i18n';
 import { PriceDataService } from './price-data.service';
-import { buildExchangeQuery } from './pathofexile-bulk';
-import { buildSearchQuery, statIds } from './pathofexile-trade';
+import { buildExchangeQuery, exchangeMinimum, exchangeSiteUrl } from './pathofexile-bulk';
+import { buildSearchQuery, searchSiteUrl, statIds } from './pathofexile-trade';
 import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
-import { DIV_FROM, fullDate, groupListings, normalizedPrice, sellerStatus, timeAgo, toListingRows } from './listing-rows';
+import { DIV_FROM, PAGE_SIZE, fullDate, groupListings, needMorePages, normalizedPrice, sellerStatus, timeAgo, toListingRows } from './listing-rows';
 import { ninjaLeagueSlug } from '../../background/ninja-slug';
 
 export type { BulkRow, ListingRow, NinjaRef } from './price.models';
 
 const NINJA_BASE = 'https://poe.ninja/poe2/economy';
+
+type NinjaPage = NonNullable<Extract<Awaited<ReturnType<typeof bridge.price.ninja>>, { ok: true }>['data']>;
+
+// The trade site's group and poe.ninja's page differ for some items (checked 17/12/2026): try them in this order.
+const NINJA_TYPES_BY_GROUP: Record<string, string[]> = {
+  Expedition: ['Expedition', 'Ritual', 'Runes', 'Idols'],
+  Ritual: ['Ritual', 'Fragments', 'SoulCores', 'Idols'],
+  Vaal: ['Currency', 'SoulCores'],
+  Delirium: ['Delirium', 'Fragments'],
+};
+
+function ninjaTypesOf(group: string): string[] {
+  return NINJA_TYPES_BY_GROUP[group] ?? [group];
+}
+
+// What the last search sent, so the site buttons work even when it failed.
+type LastRequest = { mode: 'search'; body: unknown } | { mode: 'bulk'; want: string; listing: Listing; minimum?: number };
 
 // One query per player action.
 @Injectable({ providedIn: 'root' })
@@ -28,6 +45,11 @@ export class PriceService {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly retry = signal(0);
+  // 'blocked': the site's protection asked for a check in the browser.
+  readonly errorCode = signal('');
+  private readonly lastRequest = signal<LastRequest | null>(null);
+  // Pay currency picked in the exchange list; '' = the one of the cheapest offer.
+  readonly bulkPick = signal('');
   readonly listings = signal<ListingRow[]>([]);
   readonly total = signal(0);
   readonly bulk = signal<BulkRow[]>([]);
@@ -101,9 +123,11 @@ export class PriceService {
       this.league.set(wanted);
       this.autoLeague.set(false);
       this.values.clear();
+      this.rates = {};
     } else if (!wanted && this.leagueFromSetting) {
       this.league.set('');
       this.values.clear();
+      this.rates = {};
     }
     this.leagueFromSetting = !!wanted;
   }
@@ -111,9 +135,12 @@ export class PriceService {
   reset(): void {
     this.token++;
     this.busy.set(false);
+    this.bulkPick.set('');
     this.travelMsg.set(null);
     this.error.set(null);
     this.retry.set(0);
+    this.errorCode.set('');
+    this.lastRequest.set(null);
     this.listings.set([]);
     this.bulk.set([]);
     this.total.set(0);
@@ -122,6 +149,9 @@ export class PriceService {
     this.searched.set(false);
   }
 
+  // Units per Divine for the header rate; tagged with the league so a league switch hides the old one.
+  readonly divRates = signal<{ league: string; rates: Record<string, number> } | null>(null);
+
   // The main process answers from memory unless the prices are old.
   private async loadCurrency(): Promise<void> {
     const league = this.league();
@@ -129,6 +159,7 @@ export class PriceService {
       const r = await bridge.price.ninja(league, 'Currency');
       if (!r.ok || !r.data || league !== this.league()) return;
       this.rates = r.data.rates;
+      this.divRates.set({ league, rates: r.data.rates });
       for (const [id, l] of Object.entries(r.data.lines)) this.values.set(id, l.value);
       this.values.set(r.data.primary || 'divine', 1);
       this.refreshDiv();
@@ -152,28 +183,40 @@ export class PriceService {
     const lg = this.league();
     const out = new Map<string, number>();
     for (const type of ['Runes', 'SoulCores']) {
-      const r = await bridge.price.ninja(lg, type);
-      if (!r.ok || !r.data) continue;
-      for (const l of Object.values(r.data.lines)) out.set(l.name.toLowerCase(), l.value);
+      try {
+        const r = await bridge.price.ninja(lg, type);
+        if (!r.ok || !r.data) continue;
+        for (const l of Object.values(r.data.lines)) out.set(l.name.toLowerCase(), l.value);
+      } catch {
+        // Optional extra: the check goes on without these prices.
+      }
     }
     return out;
   }
 
   async loadCatalystPrices(): Promise<Map<string, number>> {
     const out = new Map<string, number>();
-    const r = await bridge.price.ninja(this.league(), 'Breach');
-    if (r.ok && r.data) for (const [id, l] of Object.entries(r.data.lines)) out.set(id, l.value);
+    try {
+      const r = await bridge.price.ninja(this.league(), 'Breach');
+      if (r.ok && r.data) for (const [id, l] of Object.entries(r.data.lines)) out.set(id, l.value);
+    } catch {
+      // Optional extra: the catalyst list shows without prices.
+    }
     return out;
   }
 
   async loadOils(): Promise<void> {
     const lg = this.league();
     if (!lg) return;
-    const r = await bridge.price.ninja(lg, 'Delirium');
-    if (!r.ok || !r.data || lg !== this.league()) return;
-    const out: Record<string, number> = {};
-    for (const [id, l] of Object.entries(r.data.lines)) out[id] = l.value;
-    this.oilValues.set(out);
+    try {
+      const r = await bridge.price.ninja(lg, 'Delirium');
+      if (!r.ok || !r.data || lg !== this.league()) return;
+      const out: Record<string, number> = {};
+      for (const [id, l] of Object.entries(r.data.lines)) out[id] = l.value;
+      this.oilValues.set(out);
+    } catch {
+      // Optional extra: anoints show without oil prices.
+    }
   }
 
   toDiv(id: string, amount: number): number | null {
@@ -214,9 +257,10 @@ export class PriceService {
     return r.toLocaleString(this.i18n.lang() === 'en' ? 'en-US' : 'pt-BR');
   }
 
-  private fail(message: string, retry = 0): void {
-    this.error.set(message);
-    this.retry.set(retry);
+  private fail(r: { error: string; retry?: number; code?: string }): void {
+    this.error.set(r.error);
+    this.retry.set(r.retry ?? 0);
+    this.errorCode.set(r.code ?? '');
   }
 
   // Many listings and few in common currencies: prices are probably fixed in cheap currencies.
@@ -252,11 +296,34 @@ export class PriceService {
     }
   }
 
-  tradeUrl(): string {
-    const id = this.queryId();
-    const url = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(this.league())}/${id}`;
-    return id ? tradeSiteUrl(url, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en') : '';
-  }
+  readonly bulkChips = computed(() => {
+    const chips: { id: string; text: string; image: string; count: number }[] = [];
+    for (const r of this.bulk()) {
+      const c = chips.find((x) => x.id === r.have);
+      if (c) c.count++;
+      else chips.push({ id: r.have, text: r.haveText, image: r.image, count: 1 });
+    }
+    return chips;
+  });
+
+  readonly bulkHave = computed(() => {
+    const chips = this.bulkChips();
+    const sel = this.bulkPick();
+    return chips.some((c) => c.id === sel) ? sel : (chips[0]?.id ?? '');
+  });
+
+  readonly tradeUrl = computed(() => {
+    const req = this.lastRequest();
+    if (!req) return '';
+    let url: string;
+    if (req.mode === 'search') url = searchSiteUrl(this.league(), this.queryId(), req.body);
+    else {
+      // No offers to pick from: pays with the low-price currency (or divine).
+      const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
+      url = exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum);
+    }
+    return tradeSiteUrl(url, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en');
+  });
 
   async run(plan: PricePlan, listing: Listing): Promise<void> {
     const my = ++this.token;
@@ -264,6 +331,8 @@ export class PriceService {
     this.travelMsg.set(null);
     this.error.set(null);
     this.retry.set(0);
+    this.errorCode.set('');
+    this.lastRequest.set(null);
     this.listings.set([]);
     this.bulk.set([]);
     this.total.set(0);
@@ -276,7 +345,7 @@ export class PriceService {
       if (my === this.token) this.searched.set(true);
     } catch {
       // A malformed answer must end in a message, not in a search that never finishes.
-      if (my === this.token) this.fail(this.i18n.t('price.unexpected'));
+      if (my === this.token) this.fail({ error: this.i18n.t('price.unexpected') });
     } finally {
       if (my === this.token) this.busy.set(false);
     }
@@ -284,57 +353,94 @@ export class PriceService {
 
   private async runSearch(plan: PricePlan, listing: Listing, my: number): Promise<void> {
     const league = this.league();
-    let s = await bridge.price.search(league, buildSearchQuery(plan, listing));
+    let body = buildSearchQuery(plan, listing);
+    this.lastRequest.set({ mode: 'search', body });
+    let s = await bridge.price.search(league, body);
     // The site refuses searches with many filters (each "special OR normal" group counts as 2): tries again without those groups.
     if (!s.ok && /too complex/i.test(s.error) && plan.stats.some((x) => (x.enabled && x.kind === 'stat' && statIds(x).length > 1) || (!x.enabled && x.kind === 'stat'))) {
-      s = await bridge.price.search(league, buildSearchQuery(plan, listing, undefined, true));
-      if (s.ok && my === this.token) this.simplified.set(true);
+      body = buildSearchQuery(plan, listing, undefined, true);
+      s = await bridge.price.search(league, body);
+      if (my !== this.token) return;
+      this.lastRequest.set({ mode: 'search', body });
+      if (s.ok) this.simplified.set(true);
     }
     if (my !== this.token) return;
-    if (!s.ok) return this.fail(s.error, s.retry);
+    if (!s.ok) return this.fail(s);
     this.total.set(s.data.total);
     this.queryId.set(s.data.id);
-    // The first two pages (10 + 10 listings) go together; the list shows as soon as the first arrives.
-    const pages = [s.data.result.slice(0, 10), s.data.result.slice(10, 20)].filter((p) => p.length);
+    const ids = s.data.result;
+    const toRows = (data: unknown) => toListingRows(data as FetchedItem[], {
+      accountName: this.cfg.config().price.accountName,
+      league: this.league(),
+      lang: this.i18n.lang(),
+      currency: (id) => this.data.currency(id),
+      toDiv: (id, amount) => this.toDiv(id, amount),
+    });
+    // The first two pages go together; the list shows as soon as the first arrives.
+    const pages = [ids.slice(0, PAGE_SIZE), ids.slice(PAGE_SIZE, 2 * PAGE_SIZE)].filter((p) => p.length);
     const done: ListingRow[][] = [];
+    let firstOk = true;
     await Promise.all(
-      pages.map(async (ids, i) => {
-        const f = await bridge.price.fetch(ids, s.data.id);
+      pages.map(async (page, i) => {
+        const f = await bridge.price.fetch(page, s.data.id);
         if (my !== this.token) return;
         if (!f.ok) {
-          if (i === 0) this.fail(f.error, f.retry);
+          if (i === 0) {
+            firstOk = false;
+            this.fail(f);
+          }
           return;
         }
-        done[i] = toListingRows(f.data as FetchedItem[], {
-          accountName: this.cfg.config().price.accountName,
-          league: this.league(),
-          lang: this.i18n.lang(),
-          currency: (id) => this.data.currency(id),
-          toDiv: (id, amount) => this.toDiv(id, amount),
-        });
+        done[i] = toRows(f.data);
         // Only the pages that arrived in order from the first one: page 2 alone would pass for the cheapest listings.
         const ready: ListingRow[] = [];
         for (let k = 0; k < pages.length && done[k]; k++) ready.push(...done[k]);
-        if (ready.length) this.listings.set(groupListings(ready));
+        if (ready.length) this.showListings(ready);
       }),
     );
+    if (my !== this.token || !firstOk || pages.some((_, i) => !done[i])) return;
+    // Then one page at a time while one seller fills the list; a page that fails just ends it.
+    let raw = done.flat();
+    let fetched = pages.length * PAGE_SIZE;
+    while (needMorePages(groupListings(raw), fetched, ids.length)) {
+      let f: Awaited<ReturnType<typeof bridge.price.fetch>>;
+      try {
+        f = await bridge.price.fetch(ids.slice(fetched, fetched + PAGE_SIZE), s.data.id);
+      } catch {
+        return;
+      }
+      if (my !== this.token || !f.ok) return;
+      raw = [...raw, ...toRows(f.data)];
+      fetched += PAGE_SIZE;
+      this.showListings(raw);
+    }
+  }
+
+  // Rows fetched before the currency prices arrived get their value now.
+  private showListings(raw: ListingRow[]): void {
+    this.listings.set(groupListings(raw).map((x) => (x.div === null && x.currency ? { ...x, div: this.toDiv(x.currency, x.amount) } : x)));
   }
 
   private async runBulk(plan: PricePlan, listing: Listing, my: number): Promise<void> {
     const league = this.league();
     const item = plan.bulk!;
-    const core = this.cfg.config().price.coreCurrency;
-    const have = [core, 'divine', 'chaos'].filter((h, i, a) => a.indexOf(h) === i && h !== item.id);
+    // Like EE2: always divine, exalted and chaos (minus the one being priced), whatever the low-price currency is.
+    const have = ['divine', 'exalted', 'chaos'].filter((h) => h !== item.id);
+    const minimum = exchangeMinimum(item);
+    this.lastRequest.set({ mode: 'bulk', want: item.id, listing, minimum });
     void this.loadNinja(plan, my);
-    const r = await bridge.price.exchange(league, buildExchangeQuery(item.id, have, listing));
+    const r = await bridge.price.exchange(league, buildExchangeQuery(item.id, have, listing, minimum));
     if (my !== this.token) return;
-    if (!r.ok) return this.fail(r.error, r.retry);
+    if (!r.ok) return this.fail(r);
     this.total.set(r.data.total);
     this.queryId.set(r.data.id);
     const rows: BulkRow[] = [];
+    const me = this.cfg.config().price.accountName.trim().toLowerCase();
     for (const raw of r.data.result as ExchangeResult[]) {
-      const offer = raw.listing.offers?.[0];
-      if (!offer || !offer.item.amount) continue;
+      // Like EE2: a listing with several offers may price another pair.
+      if (raw.listing.offers?.length !== 1) continue;
+      const offer = raw.listing.offers[0];
+      if (!offer.item.amount) continue;
       const cur = this.data.currency(offer.exchange.currency);
       const rate = offer.exchange.amount / offer.item.amount;
       rows.push({
@@ -350,6 +456,7 @@ export class PriceService {
         status: sellerStatus(raw.listing.account),
         account: raw.listing.account.name,
         ign: raw.listing.account.lastCharacterName ?? '',
+        mine: !!me && raw.listing.account.name.toLowerCase() === me,
         div: this.toDiv(offer.exchange.currency, rate),
       });
     }
@@ -358,13 +465,30 @@ export class PriceService {
   }
 
   private async loadNinja(plan: PricePlan, my: number): Promise<void> {
+    try {
+      await this.loadNinjaReference(plan, my);
+    } catch {
+      // Without poe.ninja the bulk listings still show, only without the reference card.
+    }
+  }
+
+  private async loadNinjaReference(plan: PricePlan, my: number): Promise<void> {
     const item = plan.bulk!;
-    const r = await bridge.price.ninja(this.league(), item.group);
-    if (my !== this.token || !r.ok || !r.data) return;
+    const groups = ninjaTypesOf(item.group);
+    const pages = await Promise.all(groups.map((g) => bridge.price.ninja(this.league(), g)));
+    if (my !== this.token) return;
+    let found: { group: string; data: NinjaPage } | null = null;
+    for (const [i, r] of pages.entries()) {
+      if (r.ok && r.data?.lines[item.id]) {
+        found = { group: groups[i], data: r.data };
+        break;
+      }
+    }
+    if (!found) return;
+    const r = found;
     const line = r.data.lines[item.id];
-    if (!line) return;
     // Only the Currency page has a known address; for the other types the button has no link.
-    const url = item.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(this.league())}/currency/${line.detailsId}` : '';
+    const url = found.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(this.league())}/currency/${line.detailsId}` : '';
     const sorted = Object.entries(r.data.lines)
       .filter(([, l]) => l.value > 0)
       .sort((a, b) => a[1].value - b[1].value);

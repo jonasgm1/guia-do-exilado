@@ -7,7 +7,7 @@
       @if (state(id) === 'off') {
         <small class="tag">{{ 'help.off' | t }}</small>
       } @else if (refused(id)) {
-        <small class="warn">{{ 'help.hk.refused' | t }}</small>
+        <small class="warn">{{ refusedText(id) | t }}</small>
       }
     </div>
   }
@@ -21,14 +21,14 @@
 </div>
 
 <div class="all">
-  <nav class="moments" [attr.aria-label]="'help.all' | t">
-    @for (m of moments; track m.id) {
+  <nav class="moments" [attr.aria-label]="'help.all' | t" appSlideInd=".on" slideAxis="y">
+    @for (m of moments(); track m.id) {
       <button type="button" [class.on]="activeMoment() === m.id" (click)="goMoment(m.id)">{{ 'help.mo.' + m.id | t }}</button>
     }
   </nav>
 
   <div class="groups">
-    @for (m of moments; track m.id) {
+    @for (m of moments(); track m.id) {
       <section class="group" [id]="'hk-group-' + m.id">
         <h3>
           {{ 'help.mo.' + m.id | t }}
@@ -48,7 +48,7 @@
                 <small class="tag">{{ 'help.off' | t }}</small>
               }
               @if (refused(id)) {
-                <small class="warn">{{ 'help.hk.refused' | t }}</small>
+                <small class="warn">{{ refusedText(id) | t }}</small>
               }
             </div>
             <app-hotkey-field [name]="id" [single]="!!m.single" [label]="'help.hk.' + id | t" />

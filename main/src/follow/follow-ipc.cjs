@@ -19,6 +19,7 @@ const { FollowError, fail, toReply } = require('./follow-errors.cjs');
 const notesTranslate = require('./notes-translate.cjs');
 // Loaded on use: it needs a running Electron app.
 const planner = () => require('./follow-planner.cjs');
+const { CHARACTER_PROFILE_ID } = require('../character/character-profile.cjs');
 
 const MAX_POB_BYTES = 16 * 1024 * 1024;
 const WATCH_MS = 1500;
@@ -195,6 +196,8 @@ async function refreshActive() {
 // Upgrader › Minhas builds: picking a build follows it (the same saved build when it was followed before).
 function followProfile(profileId) {
   const id = String(profileId || '');
+  // The player's own character is never followed: stop would leave it as the followed build.
+  if (id === CHARACTER_PROFILE_ID) fail('invalid');
   const profile = pobProfiles().find((p) => p && p.id === id && p.xmlPath);
   if (!profile) fail('not-found');
   const pob = readPob(profile.xmlPath);
@@ -284,7 +287,7 @@ function activeBuild() {
 function followBuildData() {
   const build = activeBuild();
   if (!build) {
-    return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Minha build.', 'You have not picked your build yet. Pick one in the My build tab.') };
+    return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Build do guia.', 'You have not picked your build yet. Pick one in the Guide build tab.') };
   }
   const current = require('../windowing/follow-window.cjs').publishedStage();
   const name = (n) => tr(`Etapa ${n}`, `Stage ${n}`);
@@ -374,4 +377,4 @@ function registerFollowIpc() {
   });
 }
 
-Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart });
+Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart, followProfile, stop });

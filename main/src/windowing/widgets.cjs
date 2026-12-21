@@ -8,6 +8,8 @@ const { dlog } = require('../app/debug-log.cjs');
 const { kindZoom, applyZoom } = require('./zoom.cjs');
 const overlays = require('./overlays.cjs');
 const { showOverlay, hideOverlay } = require('./overlay-show.cjs');
+const { clampToScreen } = require('./overlay-drag.cjs');
+const { uiArea } = require('./game-place.cjs');
 
 const WIDGET_KINDS = ['alarm', 'note', 'profit'];
 
@@ -26,7 +28,7 @@ function loadWidgetPositions(dataDir) {
 }
 
 function widgetDefaultPosition(kind) {
-  const { bounds } = screen.getPrimaryDisplay();
+  const bounds = uiArea(screen.getPrimaryDisplay().bounds);
   const z = kindZoom(kind);
   if (kind === 'alarm') return { x: Math.round(bounds.x + bounds.width - (WIDGET_WIDTH.alarm + 24) * z), y: Math.round(bounds.y + 90 * z) };
   // Profit: right side, below the alarm.
@@ -36,10 +38,14 @@ function widgetDefaultPosition(kind) {
 
 function createWidgetWindow(kind) {
   const z = kindZoom(kind);
-  const pos = widgetPos[kind] || widgetDefaultPosition(kind);
+  const width = Math.round(WIDGET_WIDTH[kind] * z);
+  const height = Math.round(widgetSize[kind] * z);
+  const saved = widgetPos[kind] || widgetDefaultPosition(kind);
+  // A monitor unplugged or a lower resolution must not leave the widget off screen.
+  const pos = clampToScreen(saved.x, saved.y, width, height);
   const win = new BrowserWindow({
-    width: Math.round(WIDGET_WIDTH[kind] * z),
-    height: Math.round(widgetSize[kind] * z),
+    width,
+    height,
     x: pos.x,
     y: pos.y,
     show: false,
@@ -136,6 +142,7 @@ function registerWidgetIpc() {
     overlays.send(shared.mainWin, 'widgets:command', cmd);
   });
   ipcMain.on('widget:size', (_e, kind, height) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) return;
     const z = kindZoom(kind);
@@ -144,6 +151,7 @@ function registerWidgetIpc() {
     win.setBounds({ x: b.x, y: b.y, width: Math.round(WIDGET_WIDTH[kind] * z), height: Math.round(widgetSize[kind] * z) });
   });
   ipcMain.on('widget:drag-start', (_e, kind) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) return;
     if (widgetDrag[kind]) {
@@ -185,6 +193,7 @@ function registerWidgetIpc() {
     win.setBounds({ ...widgetDefaultPosition(kind), width: Math.round(WIDGET_WIDTH[kind] * z), height: Math.round(widgetSize[kind] * z) });
   });
   ipcMain.on('widget:drag-end', (_e, kind) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     if (!widgetDrag[kind]) return;
     clearInterval(widgetDrag[kind]);
     widgetDrag[kind] = null;

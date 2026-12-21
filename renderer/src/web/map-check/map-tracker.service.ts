@@ -71,7 +71,9 @@ export class MapTrackerService {
   private load(): MapRun[] {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? (JSON.parse(raw) as MapRun[]) : [];
+      const list: unknown = raw ? JSON.parse(raw) : [];
+      // A damaged value must not stop the Atlas tab from opening.
+      return Array.isArray(list) ? list.filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number') : [];
     } catch {
       return [];
     }
@@ -100,6 +102,12 @@ export class MapTrackerService {
     const run: MapRun = { mapId: map.id, seed, level, at: now, secs: 0, deaths: 0 };
     this.runs.update((l) => [...l, run]);
     this.open = { run, since: now };
+  }
+
+  // Game closed inside a map: the log says nothing more, so the trip ends now.
+  flush(): void {
+    this.closeOpen();
+    this.current.set(null);
   }
 
   private closeOpen(): void {

@@ -3,6 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app } = require('electron');
 const fs = require('node:fs');
+const { redactSecrets } = require('./security.cjs');
 
 let debugFile = null;
 let linesSinceCheck = 0;
@@ -17,7 +18,7 @@ function scrubPersonal(line) {
   }
   let out = line;
   for (const re of homePatterns) out = out.replace(re, '~');
-  return out;
+  return redactSecrets(out);
 }
 
 function dlog(...args) {
@@ -35,4 +36,14 @@ function dlog(...args) {
   }
 }
 
-Object.assign(exports, { dlog });
+// Host and the first two path parts only: profile pages carry the account name further down the path.
+function logUrl(url) {
+  try {
+    const u = new URL(String(url));
+    return `${u.protocol}//${u.host}${u.pathname.split('/').slice(0, 3).join('/')}`;
+  } catch {
+    return '?';
+  }
+}
+
+Object.assign(exports, { dlog, logUrl });

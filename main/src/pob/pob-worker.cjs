@@ -3,6 +3,7 @@
 const { fork } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { READ_ONLY_METHODS } = require('./pob-trust.cjs');
 
 const DEFAULT_TIMEOUT_MS = 45_000;
 const HEAVY_TIMEOUT_MS = 240_000;
@@ -39,6 +40,8 @@ class PobWorker {
     this.lastError = '';
     this.shuttingDown = false;
     this.idleTimer = null;
+    // PobTrust (null in tests = no check).
+    this.trust = null;
   }
 
   _armIdleShutdown() {
@@ -146,6 +149,8 @@ class PobWorker {
           this._rejectAll('WORKER_UNHEALTHY', msg);
           this._emitStatus('error', msg);
         } else {
+          // A request sent while the idle shutdown was on its way gets an answer now, not after its timeout.
+          this._rejectAll('WORKER_UNHEALTHY', 'PoB2 host stopped while idle; try again');
           this._emitStatus('idle', '');
         }
       });
@@ -209,6 +214,33 @@ class PobWorker {
 
   /** Never rejects: resolves with { ok: true, data } or { ok: false, error, code, details }. */
   request(method, params = {}, timeoutMs) {
+    // lua51.dll is native code: only folders the main process trusts (asked outside the queue).
+    if (!this.trust || READ_ONLY_METHODS.has(method)) return this._enqueue(method, params, timeoutMs);
+    const given = params && typeof params === 'object' ? params : {};
+    return this._gateFolder(String(given.pob_path || '').trim()).then((folder) => {
+      if (!folder) {
+        return { ok: false, error: 'Path of Building 2 installation folder was not found.', code: 'POB_PATH_INVALID', details: null };
+      }
+      return this.trust.allow(folder).then((ok) =>
+        ok
+          ? this._enqueue(method, { ...given, pob_path: folder }, timeoutMs)
+          : { ok: false, error: 'Path of Building folder not confirmed.', code: 'POB_PATH_UNTRUSTED', details: { pob_path: folder } },
+      );
+    });
+  }
+
+  // An empty pob_path is pinned here (last booted folder, else the discovery pick) so it goes through the same trust.
+  async _gateFolder(folder) {
+    if (folder) return folder;
+    if (this.pobPath) return this.pobPath;
+    const found = await this._enqueue('discover_pob', { saved_path: '' });
+    if (!found?.ok) return '';
+    // Same rule as pob:discover: only a verified pick is trusted without asking.
+    this.trust.trustDiscovery(found.data);
+    return String(found.data?.selected?.path || '');
+  }
+
+  _enqueue(method, params = {}, timeoutMs) {
     const run = async () => {
       const effectiveTimeout = timeoutMs || (HEAVY_METHODS.has(method) ? HEAVY_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
       let child;
@@ -381,6 +413,7 @@ class PobWorker {
       max_price_type: opts.maxPriceType ?? undefined,
       max_level: opts.maxLevel ?? undefined,
       sockets: opts.sockets ?? undefined,
+      only_unique: opts.onlyUnique === true,
       min_weight: opts.minWeight ?? undefined,
       required_mods: Array.isArray(opts.requiredMods) ? opts.requiredMods : [],
       blocked_mods: Array.isArray(opts.blockedMods) ? opts.blockedMods : [],

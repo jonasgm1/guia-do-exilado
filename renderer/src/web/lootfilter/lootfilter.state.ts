@@ -24,6 +24,7 @@ import { tierId, tierName } from './lootfilter-text';
 
 export const CHANGES = 'changes';
 export const HELP = 'help';
+export const AUTHOR = 'author';
 const TOAST_MS = 5000;
 const MIN_QUERY = 2;
 const MAX_HITS = 80;
@@ -153,22 +154,23 @@ export class LootfilterState {
     return this.moveChoices().get(tierId(tier)) ?? [];
   }
 
-  setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<void> {
+  setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<boolean> {
     return this.edit({ type: 'set-visibility', target: { type: tier.type, tier: tier.tier }, visibility });
   }
 
-  turnOn(tier: LootfilterTier): Promise<void> {
+  turnOn(tier: LootfilterTier): Promise<boolean> {
     return this.edit({ type: 'set-enabled', target: { type: tier.type, tier: tier.tier }, enabled: true });
   }
 
-  moveBase(from: LootfilterTier, base: string, targetId: string | number | null): Promise<void> {
+  // false when nothing moved (cancelled, busy or refused).
+  moveBase(from: LootfilterTier, base: string, targetId: string | number | null): Promise<boolean> {
     const target = this.moveTargets(from).find((t) => tierId(t) === targetId);
-    if (!target || !this.lastBaseOk(from)) return Promise.resolve();
+    if (!target || !this.lastBaseOk(from)) return Promise.resolve(false);
     return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: from.tier, base });
   }
 
-  removeBase(tier: LootfilterTier, base: string): Promise<void> {
-    if (!this.lastBaseOk(tier)) return Promise.resolve();
+  removeBase(tier: LootfilterTier, base: string): Promise<boolean> {
+    if (!this.lastBaseOk(tier)) return Promise.resolve(false);
     return this.edit({ type: 'remove-base', target: { type: tier.type, tier: tier.tier }, base });
   }
 
@@ -214,7 +216,7 @@ export class LootfilterState {
     this.say(this.i18n.t('lf.look.copied'));
   }
 
-  resetLook(tier: LootfilterTier): Promise<void> {
+  resetLook(tier: LootfilterTier): Promise<boolean> {
     return this.change(() => this.api.resetLook({ type: tier.type, tier: tier.tier }));
   }
 
@@ -277,13 +279,13 @@ export class LootfilterState {
     return this.dropTargets().has(tierId(tier));
   }
 
-  dropOn(tier: LootfilterTier): Promise<void> {
+  async dropOn(tier: LootfilterTier): Promise<void> {
     const d = this.dragging();
     // Checked before the drag ends: the accepted tiers come from the dragged item.
     const accepted = !!d && this.canDrop(tier);
     this.dragging.set(null);
-    if (!d || !accepted) return Promise.resolve();
-    return this.moveBase(d.from, d.base, tierId(tier));
+    if (!d || !accepted) return;
+    await this.moveBase(d.from, d.base, tierId(tier));
   }
 
   readonly groupChanges = computed(() => {
@@ -344,9 +346,8 @@ export class LootfilterState {
       this.say(this.i18n.t('lf.addLocked'));
       return false;
     }
-    if (holder) await this.moveBase(holder, base, tierId(tier));
-    else await this.edit({ type: 'add-base', target: { type: tier.type, tier: tier.tier }, base });
-    return true;
+    if (holder) return this.moveBase(holder, base, tierId(tier));
+    return this.edit({ type: 'add-base', target: { type: tier.type, tier: tier.tier }, base });
   }
 
   // An empty list would catch every item, so taking the last one switches the tier off (asked first).
@@ -403,16 +404,16 @@ export class LootfilterState {
     });
   }
 
-  edit(intent: LootfilterIntent): Promise<void> {
+  edit(intent: LootfilterIntent): Promise<boolean> {
     return this.change(() => this.api.edit(intent));
   }
 
-  undo(index: number): Promise<void> {
+  undo(index: number): Promise<boolean> {
     return this.change(() => this.api.undo(index));
   }
 
   // Takes back what Minha build › Destacar no filtro added (the player's own changes stay).
-  removeBuildRules(): Promise<void> {
+  removeBuildRules(): Promise<boolean> {
     return this.change(() => this.api.buildRules(false));
   }
 
@@ -458,13 +459,17 @@ export class LootfilterState {
     if (!isError(status)) this.setStatus(status);
   }
 
-  private async change(call: () => Promise<LootfilterReply<LootfilterView>>): Promise<void> {
+  // true when the filter took the change.
+  private async change(call: () => Promise<LootfilterReply<LootfilterView>>): Promise<boolean> {
+    let ok = false;
     await this.run(async () => {
       const view = await call();
       if (isError(view)) return this.fail(view);
       this.view.set(view);
+      ok = true;
       await this.refreshStatus();
     });
+    return ok;
   }
 
   private async run(job: () => Promise<void>): Promise<void> {

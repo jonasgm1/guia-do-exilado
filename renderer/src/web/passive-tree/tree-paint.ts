@@ -2,6 +2,7 @@
 import { LINE_WIDTH, NODE_RADIUS, type Segment } from './tree-geometry';
 import type { NodeState } from './tree-diff';
 import type { Scene } from './tree-scene';
+import { paintAttrBadge, type AttrLetters } from './tree-attr';
 
 // page px per tree unit, page px of the scene origin, canvas size in page px, device ratio
 export interface Viewport {
@@ -92,7 +93,7 @@ function paintEdges(ctx: CanvasRenderingContext2D, scene: Scene, vp: Viewport): 
   ctx.setLineDash([]);
 }
 
-function paintNodes(ctx: CanvasRenderingContext2D, scene: Scene, k: number): void {
+function paintNodes(ctx: CanvasRenderingContext2D, scene: Scene, k: number, letters: AttrLetters | null): void {
   for (const n of scene.nodes) {
     const r = Math.max(MIN_NODE_PX / k, NODE_RADIUS[n.kind]);
     if (n.kind === 'start') {
@@ -124,6 +125,9 @@ function paintNodes(ctx: CanvasRenderingContext2D, scene: Scene, k: number): voi
     ctx.lineWidth = (n.state === 'removed' ? 1.8 : 1.2) / k;
     ctx.stroke();
   }
+  // Badges after every node so a neighbour never covers one.
+  if (!letters) return;
+  for (const n of scene.nodes) if (n.attr) paintAttrBadge(ctx, n.x, n.y, Math.max(MIN_NODE_PX / k, NODE_RADIUS[n.kind]), n.attr, letters, k);
 }
 
 // Same colour as .align-btn in tree-overlay.component.scss.
@@ -151,7 +155,7 @@ function paintMark(ctx: CanvasRenderingContext2D, m: { x: number; y: number }, k
 }
 
 // mark = where to click while aligning (tree units).
-export function paintScene(canvas: HTMLCanvasElement, scene: Scene | null, vp: Viewport, mark: { x: number; y: number } | null = null): void {
+export function paintScene(canvas: HTMLCanvasElement, scene: Scene | null, vp: Viewport, letters: AttrLetters | null = null, mark: { x: number; y: number } | null = null): void {
   const w = Math.max(1, Math.round(vp.width * vp.dpr));
   const h = Math.max(1, Math.round(vp.height * vp.dpr));
   if (canvas.width !== w) canvas.width = w;
@@ -166,6 +170,6 @@ export function paintScene(canvas: HTMLCanvasElement, scene: Scene | null, vp: V
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   paintEdges(ctx, scene, vp);
-  paintNodes(ctx, scene, k);
+  paintNodes(ctx, scene, k, letters);
   if (mark) paintMark(ctx, mark, k);
 }

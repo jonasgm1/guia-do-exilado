@@ -35,10 +35,36 @@ for (const raw of text.split(/\r?\n/)) {
   }
 }
 
-const mods = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+// Wordings confirmed on the trade site (Portuguese copies are translated to its English text); not in the source file.
+const EXTRA = {
+  '303': { add: [['Abysses in Map spawn # increased Monsters']] },
+  '304': { add: [['# additional Rare Monsters are spawned from Abysses in Map', 'Map is overrun by the Abyssal', 'Map contains # additional Abysses']] },
+  '306': { add: [['Area contains an additional Incubator Queen'], ['Map contains an additional Incubator Queen']] },
+  '309': { add: [['Abyssal Monsters in Map have increased Difficulty and Reward for each closed Pit']] },
+  '311': { add: [['Natural Rare Monsters in Area have # extra Abyssal Modifier'], ['Natural Rare Monsters in Map have # extra Abyssal Modifier']] },
+  '316': { first: [['Players are Marked for Death for # seconds', 'after killing a Rare or Unique monster']] },
+};
+for (const [id, { add = [], first = [] }] of Object.entries(EXTRA)) {
+  const entry = byId.get(id);
+  if (!entry) continue;
+  const known = (p) => entry.patterns.some((x) => x.join('|') === p.join('|'));
+  entry.patterns = [...first.filter((p) => !known(p)), ...entry.patterns, ...add.filter((p) => !known(p))];
+}
+
+const file = path.resolve('renderer/public/data/map-mods.json');
+// The Portuguese texts come from import-map-mods-pt.mjs: kept by id so running this again does not erase them.
+let prev = null;
+try {
+  prev = JSON.parse(fs.readFileSync(file, 'utf8'));
+} catch {
+  prev = null;
+}
+const prevPt = new Map((prev?.mods ?? []).filter((m) => m.ptPatterns).map((m) => [m.id, m.ptPatterns]));
+const mods = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id)).map((m) => (prevPt.has(m.id) ? { ...m, ptPatterns: prevPt.get(m.id) } : m));
 const out = {
   _source: 'Padrões de modificadores de mapa derivados do Exile-UI (MIT, (c) 2022 Lailloken).',
+  ...(prev?._sourcePt ? { _sourcePt: prev._sourcePt } : {}),
   mods,
 };
-fs.writeFileSync(path.resolve('renderer/public/data/map-mods.json'), JSON.stringify(out, null, 1));
+fs.writeFileSync(file, JSON.stringify(out, null, 1));
 console.log(`map mods: ${mods.length}`);

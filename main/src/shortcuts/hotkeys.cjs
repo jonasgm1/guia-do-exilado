@@ -1,6 +1,6 @@
 'use strict';
 const { globalShortcut } = require('electron');
-const { foregroundInfo, sendAdvancedCopy, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
+const { foregroundInfo, sendItemCopy, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
 const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -33,15 +33,38 @@ const followWindow = require('../windowing/follow-window.cjs');
 // --- slot: live ---
 const liveWindow = require('../windowing/live-window.cjs');
 
+// --- slot: treq ---
+const tradeRequestsIpc = require('../trade/trade-requests-ipc.cjs');
+
+// --- slot: whiteboard ---
+const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
+
+// --- slot: rewards ---
+const rewardsScan = require('../rewards-scan/rewards-scan.cjs');
+const rewardsWindow = require('../rewards-scan/rewards-window.cjs');
+
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
 const pressGuard = createPressGuard({ isKeyDown, vkOf, repeatDelayMs: keyRepeatDelayMs });
 
-// Keys the app sends to the game itself: as a hotkey they would trigger it again on every copy or paste.
+// Keys the app sends to the game, and the game's own copy keys: as a hotkey they would trigger on every copy or paste.
 const SENT_KEYS = new Set(['ctrl+alt+c', 'ctrl+c', 'ctrl+v', 'ctrl+f', 'ctrl+a']);
+
+// Windows registers a symbol key by its place on a US keyboard: on other layouts (ABNT2: ') the hotkey never fires.
+// Only = and - sit in the same place. Kept in step with isLayoutKey (renderer ui/key-label.ts).
+function isLayoutKey(accel) {
+  const s = String(accel || '');
+  const key = s === '+' || s.endsWith('++') ? '+' : s.split('+').pop() || '';
+  return key.length === 1 && !/^[A-Za-z0-9=-]$/.test(key);
+}
 
 function tryRegister(accel, fn) {
   if (SENT_KEYS.has(String(accel).toLowerCase().replace(/\s+/g, ''))) {
     dlog('atalho ignorado (tecla que o app manda ao jogo)', { key: accel });
+    return false;
+  }
+  if (isLayoutKey(accel)) {
+    dlog('atalho NÃO registrado (símbolo muda de lugar em cada teclado)', { key: accel });
+    shared.hotkeyConflicts.add(accel);
     return false;
   }
   try {
@@ -129,6 +152,20 @@ function registerHotkeys() {
   // --- slot: live ---
   bindFn(hk.liveSearch ?? 'F8', () => liveWindow.toggleLivePanel());
 
+  // --- slot: whiteboard ---
+  if (shared.config?.whiteboard?.enabled === false) whiteboardWindow.closeWhiteboard();
+  else bindFn(hk.whiteboard, () => whiteboardWindow.toggleWhiteboard());
+
+  // --- slot: treq --- (empty by default; the held key is passed so the paste is not mixed with it)
+  bindFn(hk.lastWhisperInvite, () => tradeRequestsIpc.lastWhisperAction('invite', hk.lastWhisperInvite));
+  bindFn(hk.lastWhisperTrade, () => tradeRequestsIpc.lastWhisperAction('trade', hk.lastWhisperTrade));
+  bindFn(hk.lastWhisperHideout, () => tradeRequestsIpc.lastWhisperAction('hideout', hk.lastWhisperHideout));
+  bindFn(hk.lastWhisperThanks, () => tradeRequestsIpc.lastWhisperAction('thanks', hk.lastWhisperThanks));
+
+  // --- slot: rewards --- (experimental.json only; empty by default; one press = one capture)
+  if (rewardsScan.rewardsScanOn()) bindFn(hk.rewardsScan, () => rewardsScan.scanOnce());
+  else rewardsWindow.hideRewards();
+
   if (shared.config?.price?.enabled !== false) {
     if (hk.priceLocked && hk.priceLocked === hk.priceCheck) dlog('atalhos de preço iguais: só o primeiro vale', { key: hk.priceLocked });
     // The item copy fakes a key-up of the hotkey's letter, so the guard waits for the repeats to stop.
@@ -143,12 +180,12 @@ function registerHotkeys() {
   const omnikey = hk.omnikey ?? 'Capslock';
   if (omnikey && shared.config?.itemInfo?.omnikey !== false) {
     const ok = bindFn(omnikey, () => {
-      // One player key = one Ctrl+Alt+C, only with PoE2 in front.
+      // One player key = one Ctrl+C, only with PoE2 in front.
       const fg = foregroundInfo();
       dlog('omnikey', { poeFocused: fg.poeFocused, cls: fg.className });
       if (!fg.poeFocused) return;
       shared.forceShowUntil = Date.now() + 1500;
-      sendAdvancedCopy();
+      sendItemCopy();
     });
     dlog('omnikey registrada', { key: omnikey, ok });
   }

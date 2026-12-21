@@ -7,7 +7,7 @@ registerHooks({
   resolve: (spec, ctx, next) => (spec.startsWith('.') && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
-const { statCandidates, findStat, tradeKey } = await import('../renderer/src/web/price-check/trade/stat-match.ts');
+const { statCandidates, findStat, lookupStat, tradeKey } = await import('../renderer/src/web/price-check/trade/stat-match.ts');
 const { typesFor, lineText } = await import('../renderer/src/web/price-check/filters/util.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -37,8 +37,10 @@ if (!fs.existsSync(dataFile)) {
   console.log('Sem as listas do trade salvas pelo app: parte com o site pulada (abra uma checagem de preço e rode de novo).');
 } else {
   const index = new Map();
+  const textById = new Map();
   for (const g of JSON.parse(fs.readFileSync(dataFile, 'utf8')).stats) {
     for (const e of g.entries) {
+      textById.set(e.id, e.text);
       const k = tradeKey(e.text);
       if (!index.has(k)) index.set(k, new Map());
       if (!index.get(k).has(g.id)) index.get(k).set(g.id, { id: e.id, text: e.text });
@@ -49,15 +51,27 @@ if (!fs.existsSync(dataFile)) {
       const hit = findStat(index, c.key, types);
       if (hit) return { id: hit.id, values: c.values };
     }
+    // The game's own wordings (EE2 matchers, e.g. the two-line Ritual Dagger implicit), like the app.
+    for (const c of statCandidates(text)) {
+      const hit = lookupStat(index, (id) => textById.get(id), c.key, types);
+      if (hit) return { id: hit.id, values: c.values };
+    }
     return null;
   };
   const dir = path.join(root, 'scripts', 'fixtures', 'items');
   for (const file of fs.readdirSync(dir)) {
     const item = parseItem(fs.readFileSync(path.join(dir, file), 'utf8'));
     for (const mod of item.mods) {
-      for (const parts of mod.lines) {
-        const text = lineText(parts);
+      const texts = mod.lines.map(lineText);
+      for (let i = 0; i < texts.length; i++) {
+        const text = texts[i];
         checked++;
+        // Like the app: a mod split over several lines matches joined (up to 4 lines).
+        const joined = [4, 3, 2].find((n) => i + n <= texts.length && match(texts.slice(i, i + n).join('\n'), typesFor(mod)));
+        if (joined) {
+          i += joined - 1;
+          continue;
+        }
         if (!match(text, typesFor(mod))) {
           errors++;
           console.log(`ERRO: ${file}: linha não reconhecida "${text}"`);
@@ -77,7 +91,9 @@ if (!fs.existsSync(dataFile)) {
     return m && { id: m.hit.id, twins: m.hit.twins ?? [], values: m.values };
   };
   const spell = pick('16% more Spell Damage', 'Foci');
-  same([spell?.id, [...(spell?.twins ?? [])].sort(), spell?.values], ['explicit.stat_3217704906', ['explicit.stat_2886964002', 'explicit.stat_586295982'], [16]], 'Focus: "more Spell Damage" busca os 3 ids (Focus, cajado e varinha)');
+  same([spell?.id, spell?.twins, spell?.values], ['explicit.stat_3217704906', [], [16]], 'Focus: "more Spell Damage" busca só o id do Focus');
+  same(pick('16% more Spell Damage', 'Staves')?.id, 'explicit.stat_2886964002', 'cajado: "more Spell Damage" do cajado');
+  same(pick('16% more Spell Damage', 'Wands')?.id, 'explicit.stat_586295982', 'varinha: "more Spell Damage" da varinha');
   same(pick('10% less Spell Damage', 'Staves')?.values, [-10], '"less Spell Damage" vira valor negativo');
   const slow = data.matchStat('10% reduced Movement Speed', ['explicit'], { itemClass: 'Boots', rarity: 'Rare', name: '' });
   same([slow?.key, slow?.values], ['#% increased movement speed', [-10]], '"reduced Movement Speed": texto do site e valor negativo (pseudo de velocidade)');
@@ -86,8 +102,8 @@ if (!fs.existsSync(dataFile)) {
   const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
   const focus = buildPlan(parseItem(fs.readFileSync(path.join(root, 'scripts', 'fixtures', 'items', 'oracular-focus-more-spell-damage.txt'), 'utf8')), data, 10);
   focus.stats = focus.stats.map((s) => ({ ...s, enabled: /more Spell Damage/.test(s.text) }));
-  const groups = buildSearchQuery(focus, 'online', undefined, true).query.stats.filter((g) => g.type === 'count');
-  same(groups.map((g) => g.filters.map((f) => f.id).sort()), [[spell.id, ...spell.twins].sort()], 'busca simplificada mantém os 3 ids do "more Spell Damage"');
+  const ids = buildSearchQuery(focus, 'online', undefined, true).query.stats.flatMap((g) => g.filters.map((f) => f.id));
+  same(ids, [spell.id], 'busca simplificada leva o "more Spell Damage" do Focus');
   same([es?.hit.id, data.localOf(es?.hit.id)], ['explicit.stat_3489782002', 'explicit.stat_4052037485'], 'armadura: ES global com a versão (Local) junto, como antes');
   same(pick('Has 2 Charm Slots', 'Belts')?.id, 'explicit.stat_2582079000', 'cinto: Charm Slots do cinto');
   same(pick('+12 to all Attributes', 'Sceptres')?.id, 'explicit.stat_2897413282', 'arma: all Attributes da arma');

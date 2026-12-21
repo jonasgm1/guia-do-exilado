@@ -126,7 +126,7 @@ export class FollowService {
   }
 
   async reload(): Promise<void> {
-    const r = await bridge.follow.active();
+    const r = await bridge.follow.active().catch(() => ({ ok: false as const, data: null }));
     let build = r.ok ? r.data : null;
     this.keepUpgrader = !r.ok;
     // Before builds were one: the Upgrader build chosen then becomes the followed one, so nothing disappears.
@@ -147,7 +147,7 @@ export class FollowService {
     }
     const id = link?.profileId ?? '';
     // Same Upgrader build with a newer PoB file (imported again, edited in PoB2): the Upgrader reads it again.
-    const reload = !!link && this.pob.activeProfile()?.id === id && this.syncedMtime !== link.mtimeMs;
+    const reload = !!link && this.pob.followedProfile()?.id === id && !this.pob.characterProfile() && this.syncedMtime !== link.mtimeMs;
     this.syncedMtime = link?.mtimeMs ?? 0;
     if (reload) await this.pob.loadActiveProfile();
     else await this.pob.setActive(id);

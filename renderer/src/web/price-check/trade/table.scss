@@ -53,7 +53,23 @@
   font-size: 16px;
 }
 
+// The only part of the card that scrolls: it shrinks to the room left under the filters.
+.tbl {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// A few rows stay visible when the filters are tall; a short list keeps its own height.
+.tbl:has(> .tr ~ .tr ~ .tr ~ .tr) {
+  min-height: 7rem;
+}
+
 .th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1f1b17;
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
@@ -106,4 +122,50 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// Loading placeholder: same row height as the listing rows.
+.skel-h {
+  padding: 3px 2px;
+  border-bottom: 1px solid #2f261e;
+  font-family: var(--font-title);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.skel-r {
+  display: flex;
+  align-items: center;
+  height: 27px;
+  padding: 0 4px;
+}
+
+.skel-r span {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #211a14 0%, #2e251c 50%, #211a14 100%);
+  background-size: 200% 100%;
+  animation: skel-pulse 1.2s ease-in-out infinite;
+}
+
+.skel-r:nth-child(odd) span {
+  flex: 0.8;
+}
+
+@keyframes skel-pulse {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-r span {
+    animation: none;
+  }
 }
