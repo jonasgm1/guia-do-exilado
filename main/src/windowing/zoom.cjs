@@ -11,8 +11,8 @@ function overlayZoom() {
   return Math.max(0.4, Math.min(3, (bounds.height / 1080) * BASE_SCALE * user));
 }
 
-// Room for the strip, its second line and the notice; the window is transparent and lets every click through.
-const BASE_HUD = { width: 1100, height: 100 };
+// Room for the strip, its second line and two notices; the window is transparent and lets every click through.
+const BASE_HUD = { width: 1100, height: 130 };
 
 const SIZE_MIN = 0.6;
 const SIZE_MAX = 2.0;

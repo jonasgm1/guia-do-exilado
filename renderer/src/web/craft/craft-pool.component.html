@@ -39,6 +39,32 @@
         </div>
       }
 
+  @if (odds(); as o) {
+    <div class="odds">
+      <h4>{{ 'craft.odds.title' | t }}</h4>
+      <p>{{ 'craft.odds.perTry' | t: { p: pct(o.chance) } }}</p>
+      @if (o.attempts) {
+        <p>{{ 'craft.odds.attempts' | t: { mean: fmtDiv(o.attempts.mean), median: o.attempts.median, p90: o.attempts.p90 } }}</p>
+      }
+      @if (o.costs) {
+        <p>{{ 'craft.odds.cost' | t: { per: fmtDiv(o.costPerTry), mean: fmtDiv(o.costs.mean), median: fmtDiv(o.costs.median), p90: fmtDiv(o.costs.p90) } }}</p>
+      } @else {
+        <p class="d sm">{{ 'craft.odds.noPrice' | t }}</p>
+      }
+      <div class="odds-form">
+        <label>{{ 'craft.odds.budget' | t }} <input type="number" min="0" [ngModel]="budgetDiv()" (ngModelChange)="budgetDiv.set($event)" /></label>
+        <label>{{ 'craft.odds.buy' | t }} <input type="number" min="0" [ngModel]="buyDiv()" (ngModelChange)="buyDiv.set($event)" /></label>
+      </div>
+      @if (o.chanceInBudget !== null) {
+        <p>{{ 'craft.odds.inBudget' | t: { n: o.triesInBudget ?? 0, p: pct(o.chanceInBudget) } }}</p>
+      }
+      @if (o.verdict) {
+        <p class="verdict">{{ 'craft.odds.verdict.' + o.verdict | t: { mean: fmtDiv(o.costs?.mean), p90: fmtDiv(o.costs?.p90), buy: fmtDiv(buyDiv()) } }}</p>
+      }
+      <p class="d sm">{{ 'craft.odds.model' | t }}</p>
+    </div>
+  }
+
   <div class="pbody" #body (scroll)="onScroll()">
     <div class="secx" data-sec="base">{{ 'craft.origin.base' | t }}</div>
     <div class="two">
@@ -47,32 +73,6 @@
       }
     </div>
     <p class="tw">{{ 'craft.totalWeight' | t: { n: pool().totalWeight } }}</p>
-    @if (odds(); as o) {
-      <div class="odds">
-        <h4>{{ 'craft.odds.title' | t }}</h4>
-        <p>{{ 'craft.odds.perTry' | t: { p: pct(o.chance) } }}</p>
-        @if (o.attempts) {
-          <p>{{ 'craft.odds.attempts' | t: { mean: fmtDiv(o.attempts.mean), median: o.attempts.median, p90: o.attempts.p90 } }}</p>
-        }
-        @if (o.costs) {
-          <p>{{ 'craft.odds.cost' | t: { per: fmtDiv(o.costPerTry), mean: fmtDiv(o.costs.mean), median: fmtDiv(o.costs.median), p90: fmtDiv(o.costs.p90) } }}</p>
-        } @else {
-          <p class="d sm">{{ 'craft.odds.noPrice' | t }}</p>
-        }
-        <div class="odds-form">
-          <label>{{ 'craft.odds.budget' | t }} <input type="number" min="0" [ngModel]="budgetDiv()" (ngModelChange)="budgetDiv.set($event)" /></label>
-          <label>{{ 'craft.odds.buy' | t }} <input type="number" min="0" [ngModel]="buyDiv()" (ngModelChange)="buyDiv.set($event)" /></label>
-        </div>
-        @if (o.chanceInBudget !== null) {
-          <p>{{ 'craft.odds.inBudget' | t: { n: o.triesInBudget ?? 0, p: pct(o.chanceInBudget) } }}</p>
-        }
-        @if (o.verdict) {
-          <p class="verdict">{{ 'craft.odds.verdict.' + o.verdict | t: { mean: fmtDiv(o.costs?.mean), p90: fmtDiv(o.costs?.p90), buy: fmtDiv(buyDiv()) } }}</p>
-        }
-        <p class="d sm">{{ 'craft.odds.model' | t }}</p>
-      </div>
-    }
-
     @if (desSides()[0]?.rows?.length || desSides()[1]?.rows?.length) {
       <div class="secx" data-sec="desecrated">
         @if (boneIcon()) {

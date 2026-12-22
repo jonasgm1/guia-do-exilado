@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 
 const LOG_NAMES = ['LatestClient.txt', 'Client.txt', 'KakaoClient.txt'];
 
@@ -67,6 +68,18 @@ function folderList(libs, driveList) {
   return [...new Set(folders)];
 }
 
+// Where the game's own installer put it, for folders outside the usual places (D:\Poe2).
+function installLocation(out) {
+  return /^\s*InstallLocation\s+REG_SZ\s+(.+?)[\\/]*\s*$/m.exec(out || '')?.[1] ?? '';
+}
+
+function registryFolder() {
+  if (process.platform !== 'win32') return Promise.resolve('');
+  return new Promise((resolve) => {
+    execFile('reg.exe', ['query', 'HKCU\\Software\\GrindingGearGames\\Path of Exile 2', '/v', 'InstallLocation'], { windowsHide: true, timeout: CHECK_TIMEOUT_MS }, (_err, out) => resolve(installLocation(out)));
+  });
+}
+
 let foldersCache = { at: 0, list: [] };
 let foldersScan = null;
 
@@ -77,7 +90,8 @@ function gameFolders() {
   foldersScan ??= (async () => {
     sawTimeout = false;
     const driveList = await drives();
-    const list = folderList(await steamLibraries(driveList), driveList);
+    const own = await registryFolder();
+    const list = [...new Set([...(own ? [own] : []), ...folderList(await steamLibraries(driveList), driveList)])];
     const ttl = sawTimeout ? RETRY_AFTER_TIMEOUT_MS : FOLDERS_TTL_MS;
     foldersCache = { at: Date.now() - (FOLDERS_TTL_MS - ttl), list };
     return foldersCache.list;
@@ -123,4 +137,4 @@ async function findClientLogs(folders) {
   return rankClientLogs(found);
 }
 
-module.exports = { findClientLogs, rankClientLogs, gameFolders };
+module.exports = { findClientLogs, rankClientLogs, gameFolders, installLocation };

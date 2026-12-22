@@ -196,7 +196,6 @@ export interface AppConfig {
   };
   hud: {
     enabled: boolean;
-    locked: boolean;
     onlyWithGame: boolean;
     opacity: number;
     showTimers: boolean;
@@ -421,6 +420,8 @@ export interface HudSnapshot {
   actLabel: string;
   areaName: string;
   stepTitle: string;
+  // Next area, when the step text does not name it.
+  dest: string;
   stepKind: StepKind;
   optional: string;
   bonuses: { title: string; where: string; items: HudQuestItem[] }[];
@@ -428,9 +429,12 @@ export interface HudSnapshot {
   session?: { played: string; mapTime: string; avg: string; maps: number; deaths: number };
   timer: { enabled: boolean; total: string; state: 'idle' | 'running' | 'paused' | 'finished' };
   level: { char: number | null; area: number | null; diff: string; state: LevelState };
-  // Changes with the area and level, so the "below the area level" notice shows again; empty = no notice.
-  alert: string;
-  alarms: { label: string; time: string; ringing: boolean; paused: boolean }[];
+  // "Below the area level" notice; a new key shows it again.
+  alert: { key: string; diff: string } | null;
+  // Labels of the alarms ringing now.
+  alarms: string[];
+  // Place across the game window, in %.
+  x: number;
   opacity: number;
   // Anchored to the top half of the screen: extra lines grow downwards.
   top: boolean;

@@ -16,7 +16,7 @@ import { areaKind, formatDuration, playedSecs } from '../map-check/session-core'
 import { hudMode, stripSession, type HudMode } from './hud-strip';
 import type { HudSnapshot } from '../background/models';
 
-const NO_STEP = { actLabel: '', stepTitle: '', stepKind: 'quest' as const, optional: '', bonuses: [] };
+const NO_STEP = { actLabel: '', stepTitle: '', dest: '', stepKind: 'quest' as const, optional: '', bonuses: [] };
 
 // The main window owns the state; this publishes a snapshot to the HUD and runs its commands.
 @Injectable({ providedIn: 'root' })
@@ -33,6 +33,7 @@ export class HudSyncService {
   private maps = inject(MapTrackerService);
   private sessions = inject(SessionTrackerService);
   private injector = inject(Injector);
+  private alert: HudSnapshot['alert'] = null;
 
   init(): void {
     effect(() => bridge.hud.sendState(this.snapshot()), { injector: this.injector });
@@ -47,17 +48,22 @@ export class HudSyncService {
   snapshot(): HudSnapshot {
     const cfg = this.cfg.config();
     const here = this.log.areaId();
-    const mode = hudMode(here, this.guide.finished());
+    const mode = hudMode(here, this.guide.finished(), this.sessions.currentMaps().length);
     const level = { char: this.level.charLevel(), area: this.level.areaLevel(), diff: this.level.diffLabel(), state: this.level.state() };
-    const under = (this.level.diff() ?? 0) < 0 && (level.state === 'warn' || level.state === 'danger');
+    const diff = this.level.diff() ?? 0;
+    // 15 or more below is the level of another character: the log only tells the current one on a level-up.
+    if (mode !== 'rest' && diff < 0 && diff > -15 && (level.state === 'warn' || level.state === 'danger')) this.alert = { key: `${here}|${level.char}`, diff: level.diff };
+    // Kept in town and hideout, so coming back through the portal does not warn again.
+    else if (level.area !== null && areaKind(here ?? '') !== 'hideout') this.alert = null;
     return {
       mode,
       ...(mode === 'campaign' ? this.campaign(here) : { ...NO_STEP, areaName: this.placeName(here), session: this.session(mode) }),
       timer: { enabled: cfg.timer.enabled && cfg.hud.showTimers, total: this.timer.totalLabel(), state: this.timer.status() },
       level,
-      alert: under ? `${here}|${level.char}` : '',
-      alarms: this.tools.hudAlarms(),
+      alert: this.alert,
+      alarms: this.tools.hudAlarms().filter((a) => a.ringing).map((a) => a.label),
       opacity: cfg.hud.opacity,
+      x: cfg.hud.x,
       top: cfg.hud.y < 50,
     };
   }
@@ -69,20 +75,26 @@ export class HudSyncService {
     const focus = here ? shown.find((o) => typeof o !== 'string' && o.area === here) : undefined;
     const bonuses = step ? this.rewards.bonusesOf(step).filter((b) => !focus || b.area === here) : [];
     const area = focus && here ? here : step?.area;
+    const stepTitle = focus ? this.rewards.optional(focus).text : step ? this.data.localize(step.title) : '';
+    const dest = !focus && step?.target ? this.data.areaName(step.target) : '';
     return {
       actLabel: step ? this.i18n.actLabel(step.act) : '',
       areaName: area ? this.data.areaName(area) : '',
-      stepTitle: focus ? this.rewards.optional(focus).text : step ? this.data.localize(step.title) : '',
+      stepTitle,
+      dest: stepTitle.includes(dest) ? '' : dest,
       stepKind: focus ? ('optional' as const) : (step?.kind ?? ('quest' as const)),
-      optional: !focus && step && shown.length ? this.rewards.optionalOf(step, shown[0]).text : '',
+      optional: !focus && step && shown.length ? shown.map((o) => this.rewards.optionalOf(step, o).text).join(' + ') : '',
       bonuses: bonuses.map((b) => ({ title: b.title, where: this.rewards.bonusPlace(b, this.data.areaName(area)), items: this.rewards.questItems(b) })),
     };
   }
 
   private placeName(here: string | null): string {
-    const map = this.maps.current();
-    if (map) return this.data.gameName(map.name, 'areas');
-    return here && areaKind(here) === 'hideout' ? this.i18n.t('hud.hideout') : here ? this.data.areaName(here) : '';
+    if (!here) return '';
+    if (areaKind(here) === 'hideout') return this.i18n.t('hud.hideout');
+    const known = this.maps.listed(here)?.name;
+    if (known) return this.data.gameName(known, 'areas');
+    // Areas missing from the app's lists: the name the game itself writes, never the internal id.
+    return this.data.area(here) ? this.data.areaName(here) : this.log.sceneName() || (this.maps.mapOf(here)?.name ?? '');
   }
 
   // The session signal changes every second of play, which also moves the map clock.

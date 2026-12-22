@@ -135,6 +135,8 @@ function remove(id) {
 async function cardAction(id, action) {
   const req = requests.find((r) => r.id === id);
   if (!req) return { ok: false, error: 'gone' };
+  // Also right after a new request, which moves the rows under the cursor.
+  if (requestsWindow.cardJustShown() || Date.now() - requests[0].at < CLICK_LOCK_MS) return { ok: false, error: 'busy' };
   if (action === 'sold') {
     remove(id);
     return { ok: true };

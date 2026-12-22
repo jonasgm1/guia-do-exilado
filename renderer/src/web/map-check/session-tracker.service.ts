@@ -101,7 +101,7 @@ export class SessionTrackerService {
 
   mapName(mapId: string): string {
     const m = this.maps.maps().find((x) => x.id === mapId);
-    return m ? this.data.gameName(m.name, 'areas') : mapId;
+    return m ? this.data.gameName(m.name, 'areas') : (this.maps.mapOf('map' + mapId)?.name ?? mapId);
   }
 
   showDetails(id: string): void {
@@ -177,6 +177,7 @@ export class SessionTrackerService {
     const blind = !env.focusDetection;
     const missing = !blind && env.gameMissing;
     if (!blind && env.poeFocused) this.gameSeen = true;
+    else if (!blind) this.maps.hold(now - this.state.lastTick);
     if (this.wasMissing === null) {
       this.wasMissing = missing;
       // Resumed from disk but the game is already closed: ends quietly.

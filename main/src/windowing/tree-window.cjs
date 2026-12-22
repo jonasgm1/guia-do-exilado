@@ -212,13 +212,23 @@ function gameKeyActive() {
   return !!shared.hotkeysActive && !!shared.lastFg?.poeFocused && !isKeyDown(VK_CONTROL) && !isKeyDown(VK_ALT);
 }
 
-function onGameTreeKey() {
+// Enter opens or sends the game's chat, Esc closes it: a P in between is a letter.
+// shortcut: a search box opened with the mouse is not noticed, add it if the game ever tells where the typing goes.
+const TYPING_MS = 20_000;
+let typingUntil = 0;
+
+function onGameTreeKey(name) {
+  const typing = Date.now() < typingUntil;
+  if (name === 'chat') return void (typingUntil = typing ? 0 : Date.now() + TYPING_MS);
+  if (name === 'esc') return void (typingUntil = 0);
+  if (typing) return;
   if (treeState.visible) {
     // Pinned or not: the game's tree just closed.
     dlog('árvore: fechada pela tecla do jogo');
     return closeTree();
   }
-  if (treeState.booting || !foregroundInfo().poeFocused) return;
+  // Without a followed build there is nothing to draw.
+  if (treeState.booting || !shared.config?.follow?.activeId || !foregroundInfo().poeFocused) return;
   openTree(true).catch((err) => dlog('árvore: erro', { msg: err.message }));
 }
 
@@ -232,7 +242,7 @@ function startGameTreeKey() {
   if (String(cfg.hotkeys?.passiveTree || '').toLowerCase() === String(key).toLowerCase()) return dlog('árvore: tecla do jogo igual ao atalho da árvore', { key });
   const keys = overlayExclusive.overlayKeys({ gameTree: key });
   if (!keys.gameTree) return dlog('árvore: tecla do jogo desconhecida', { key });
-  treeState.stopGameKey = overlayExclusive.watchKeyPresses(keys, gameKeyActive, onGameTreeKey);
+  treeState.stopGameKey = overlayExclusive.watchKeyPresses({ ...keys, chat: 0x0d, esc: 0x1b }, gameKeyActive, onGameTreeKey);
 }
 
 function stopGameTreeKey() {

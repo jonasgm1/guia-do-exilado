@@ -6,7 +6,11 @@ assert.equal(hudMode('MapRavine', false), 'map');
 assert.equal(hudMode('mapravine', true), 'map', 'mapa vale mesmo com a campanha aberta');
 assert.equal(hudMode('g2_1', false), 'campaign');
 assert.equal(hudMode('g2_town', false), 'campaign', 'cidade da campanha mostra o passo');
-assert.equal(hudMode('hideoutfelled', false), 'rest', 'esconderijo');
+for (const id of ['hideoutfelled', 'conquerors_forestcamp', 'sanctum_1_foyer_1']) {
+  assert.equal(hudMode(id, false, 0), 'campaign', `${id} no meio da campanha mantém o passo`);
+  assert.equal(hudMode(id, false, 3), 'rest', `${id} entre mapas mostra a sessão`);
+  assert.equal(hudMode(id, true, 0), 'rest');
+}
 assert.equal(hudMode('g2_town', true), 'rest', 'campanha terminada');
 assert.equal(hudMode(null, false), 'rest');
 

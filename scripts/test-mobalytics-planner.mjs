@@ -143,6 +143,10 @@ await test('conferência do arquivo', () => {
     }),
   ])
     assert.equal(mp.checkPlannerJson(bad), null, bad.slice(0, 60));
+  // The site leaves an empty list out: still a valid file.
+  const { skills: _s, inventory_slots: _i, ...only } = plannerJson('x');
+  const partial = mp.checkPlannerJson(JSON.stringify(only));
+  assert.deepEqual([partial.skills, partial.inventory_slots], [[], []]);
   // Control characters in the name become spaces; cut at 40 like the game.
   assert.equal(
     mp.checkPlannerJson(JSON.stringify(plannerJson('A\u0000B\n' + 'c'.repeat(60)))).name.length,

@@ -28,6 +28,8 @@ function readSavedLevel(): SavedLevel | null {
 export class LogWatcherService {
   readonly areaId = signal<string | null>(null);
   readonly areaLevel = signal<number | null>(null);
+  // Name the game writes once the area loads; empty until then.
+  readonly sceneName = signal('');
   readonly character = signal<string>('');
   readonly className = signal<string>('');
   readonly level = signal<number | null>(null);
@@ -71,6 +73,7 @@ export class LogWatcherService {
         break;
       case 'area':
         this.areaId.set(ev.areaId);
+        this.sceneName.set('');
         this.areaLevel.set(ev.areaLevel);
         this.area$.next(ev);
         if (!ev.initial) this.areaEntered$.next(ev);
@@ -87,6 +90,7 @@ export class LogWatcherService {
         if (!ev.initial) this.levelUp$.next(ev);
         break;
       case 'scene':
+        this.sceneName.set(ev.name);
         if (!ev.initial) this.sceneLoaded$.next();
         break;
       case 'death':

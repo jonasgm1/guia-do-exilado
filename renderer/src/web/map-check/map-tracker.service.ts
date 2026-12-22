@@ -86,11 +86,26 @@ export class MapTrackerService {
     return id.slice(3).replace(/_noboss$/, '');
   }
 
+  listed(areaId: string): AtlasMap | undefined {
+    return this.byId().get(this.mapKey(areaId) ?? '');
+  }
+
+  // A map missing from the list (new patch, boss arena) still counts; merchant camps are not maps.
+  mapOf(areaId: string): AtlasMap | null {
+    const key = this.mapKey(areaId);
+    if (!key || /^uniquemerchant|_hildacampsite$/.test(key)) return null;
+    return this.byId().get(key) ?? { id: key, name: key.charAt(0).toUpperCase() + key.slice(1).replace(/_+/g, ' ').trim(), boss: null };
+  }
+
+  // Time away from the game is not map time.
+  hold(ms: number): void {
+    if (this.open) this.open.since = Math.min(Date.now(), this.open.since + ms);
+  }
+
   private onArea(areaId: string, level: number, seed: string | null): void {
     this.closeOpen();
-    const key = this.mapKey(areaId);
-    const map = key ? this.byId().get(key) : undefined;
-    this.current.set(map ?? null);
+    const map = this.mapOf(areaId);
+    this.current.set(map);
     if (!map) return;
     const now = Date.now();
     // Went back to the same instance (portal): continues the previous run.

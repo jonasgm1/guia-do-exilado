@@ -51,13 +51,6 @@
   font-size: var(--fs-lg);
 }
 
-.hud-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .hud-title {
   flex: 1;
   text-align: center;
@@ -65,22 +58,6 @@
   font-variant: small-caps;
   font-weight: 600;
   color: var(--blue);
-}
-
-.hud-btns {
-  display: flex;
-  gap: 4px;
-  i {
-    width: 1.5rem;
-    height: 1.5rem;
-    display: grid;
-    place-items: center;
-    border-radius: 6px;
-    background: #2b2621;
-    color: var(--muted);
-    font-style: normal;
-    font-size: var(--fs-sm);
-  }
 }
 
 .hud-line {
@@ -98,20 +75,6 @@
   &.bonus {
     color: #f0d48a;
     font-weight: 500;
-    .arrow {
-      color: var(--muted);
-      &:last-child {
-        margin-left: auto;
-      }
-    }
-  }
-  &.dest {
-    app-icon {
-      color: var(--blue-2);
-    }
-    b {
-      color: #f0c46a;
-    }
   }
 }
 
@@ -133,10 +96,6 @@
   }
   .low {
     color: var(--danger);
-  }
-  .route {
-    margin-left: auto;
-    color: #f0c46a;
   }
 }
 

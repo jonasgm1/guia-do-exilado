@@ -19,7 +19,7 @@ const ANCHORS = {
 };
 
 function placementRect(game, size, opts, area) {
-  const [ax, ay] = ANCHORS[opts.anchor] || ANCHORS['top-left'];
+  const [ax, ay] = (Array.isArray(opts.anchor) && opts.anchor) || ANCHORS[opts.anchor] || ANCHORS['top-left'];
   const fx = Number.isFinite(opts.fx) ? opts.fx : 0;
   const fy = Number.isFinite(opts.fy) ? opts.fy : 0;
   const width = Math.round(size.width);

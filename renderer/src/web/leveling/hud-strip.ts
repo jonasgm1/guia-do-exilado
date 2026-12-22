@@ -2,11 +2,12 @@ import type { SessionMap } from '../map-check/session-core';
 
 export type HudMode = 'campaign' | 'map' | 'rest';
 
-// What the strip shows: the campaign step, the map being run, or the session summary (hideout and endgame towns).
-export function hudMode(areaId: string | null | undefined, campaignFinished: boolean): HudMode {
+// What the strip shows: the campaign step, the map being run, or the session summary (endgame towns and hideout).
+// maps = maps run in this session: with none, a hideout, league area or trial is a stop in the middle of the campaign.
+export function hudMode(areaId: string | null | undefined, campaignFinished: boolean, maps = 0): HudMode {
   const id = (areaId ?? '').toLowerCase();
   if (id.startsWith('map') && !id.includes('hideout')) return 'map';
-  return /^[gp]\d/.test(id) && !campaignFinished ? 'campaign' : 'rest';
+  return !!id && !campaignFinished && (/^[gp]\d/.test(id) || !maps) ? 'campaign' : 'rest';
 }
 
 // openAt = start of the map being run: it counts as a map, but its unfinished time stays out of the average.

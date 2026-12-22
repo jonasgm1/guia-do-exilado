@@ -109,6 +109,8 @@ async function exportNow(build) {
   if (!gameDir) return { error: 'no-game-folder' };
   // A Mobalytics build gets the site's own files (the game's gem ids); the generator is the fallback.
   const moba = await mobalyticsEntries(build);
+  // The PoB2 folder is looked for in the background: without waiting, the files would go out with no passives.
+  if (!moba.length) await pob2.preparePobFolder(shared.config?.pob?.pobPath);
   const source = moba.length ? 'mobalytics' : 'app';
   const { entries, pob2: hasPob2 } = moba.length ? { entries: moba, pob2: true } : generatedEntries(build);
   if (!entries.length) return { error: 'empty' };

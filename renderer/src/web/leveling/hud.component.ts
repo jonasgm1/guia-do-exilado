@@ -14,7 +14,7 @@ import { hudKindIcon, hudTitleParts } from './hud-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hud.component.html',
   styleUrl: './hud.component.scss',
-  host: { '[class.top]': 'snap()?.top' },
+  host: { '[class.top]': 'snap()?.top', '[style.--x]': 'snap()?.x ?? 50' },
 })
 export class HudComponent implements OnDestroy {
   protected i18n = inject(I18n);

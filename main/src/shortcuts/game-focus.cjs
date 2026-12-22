@@ -345,16 +345,14 @@ function pollEnv() {
     const onlyWithGame = shared.config?.hud?.onlyWithGame !== false;
     const hideOutside = shared.config?.hud?.hideOutsideCampaign !== false;
     const inGame = shared.game.hasArea && !shared.game.atLogin && (!hideOutside || shared.game.campaign);
-    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
+    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || Date.now() < shared.hudPreviewUntil || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
     const visible = wanted && inGame && focusOk;
+    if (visible) hudWindow.placeHud();
     const key = String(visible);
     if (key !== shared.lastEnvKey) {
       shared.lastEnvKey = key;
-      if (visible) {
-        // Again on each show: the game window may have moved or changed resolution.
-        hudWindow.placeHud();
-        showOverlay(shared.hudWin);
-      } else hideOverlay(shared.hudWin);
+      if (visible) showOverlay(shared.hudWin);
+      else hideOverlay(shared.hudWin);
     }
   }
 }

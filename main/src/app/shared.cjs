@@ -53,6 +53,8 @@ module.exports = {
   configStore: undefined,
   stateStore: undefined,
   config: {},
+  // The strip shows for a moment while the player adjusts it in Settings.
+  hudPreviewUntil: 0,
   lastEnvKey: '',
   // area = last { areaId, seed } from the log, for the zone layouts.
   game: { atLogin: false, hasArea: false, campaign: false, area: null },

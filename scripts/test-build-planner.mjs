@@ -245,8 +245,8 @@ const SAMPLE_KEYS = {
 };
 const shapeErrors = (j) => {
   const out = [];
-  // Real files leave "link" out when there is none.
-  if (JSON.stringify(Object.keys(j)) !== JSON.stringify(SAMPLE_KEYS.top.filter((k) => k !== 'link' || 'link' in j))) out.push('chaves de topo ' + Object.keys(j));
+  // Real files leave "link" and "skills" out when there is none.
+  if (JSON.stringify(Object.keys(j)) !== JSON.stringify(SAMPLE_KEYS.top.filter((k) => !['link', 'skills'].includes(k) || k in j))) out.push('chaves de topo ' + Object.keys(j));
   if (typeof j.ascendancy !== 'string' || (j.ascendancy && !/^[A-Za-z]+\d$/.test(j.ascendancy))) out.push('ascendancy ' + j.ascendancy);
   if (j.name.length > 40) out.push('nome longo');
   for (const s of j.inventory_slots) {
@@ -255,7 +255,7 @@ const shapeErrors = (j) => {
     if (!/^(Weapon[12]|Offhand1|Helm1|BodyArmour1|Gloves1|Boots1|Amulet1|Belt1|Ring[12]|Flask1|Charm1)$/.test(s.inventory_id)) out.push('inventory_id ' + s.inventory_id);
   }
   for (const p of j.passives) if (!SAMPLE_KEYS.passive.some((k) => JSON.stringify(k) === JSON.stringify(Object.keys(p)))) out.push('passiva ' + JSON.stringify(p));
-  for (const s of j.skills) {
+  for (const s of j.skills ?? []) {
     if (!SAMPLE_KEYS.skill.some((k) => JSON.stringify(k) === JSON.stringify(Object.keys(s)))) out.push('gema ' + JSON.stringify(Object.keys(s)));
     if (!/^Metadata\/Items\/Gems?\//.test(s.id)) out.push('id de gema ' + s.id);
     for (const x of s.support_skills || []) if (!SAMPLE_KEYS.support.some((k) => JSON.stringify(k) === JSON.stringify(Object.keys(x))) || !/^Metadata\/Items\/Gems?\//.test(x.id)) out.push('suporte ' + JSON.stringify(x));

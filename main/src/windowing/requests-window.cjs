@@ -18,9 +18,11 @@ const PLACE_FX = 0.5;
 const PLACE_FY = 0.02;
 const MIN_SIZE = 80;
 const MAX_SIZE = 1200;
+// In a fight the card is only a notice: it leaves on its own and the clicks go to the game.
+const NOTICE_MS = 8000;
 // After a failed start the focus poll would retry (and log) every tick.
 const RETRY_MS = 30_000;
-const cardState = { visible: false, booting: false, failedAt: 0, width: 480, height: 170, payload: null, pendingDing: false };
+const cardState = { visible: false, shownAt: 0, booting: false, failedAt: 0, width: 480, height: 170, payload: null, pendingDing: false };
 
 function createRequestsWindow() {
   overlayDrag.unpin(KIND); // a pin from a previous session does not carry over
@@ -57,8 +59,18 @@ function sendCard(ding) {
   if (cardState.payload) overlays.send(shared.treqWin, 'treq:card', { ...cardState.payload, ding: !!ding });
 }
 
+// Town and hideout: nothing to fight, so the buttons work.
+function safeArea() {
+  return /hideout|town$/i.test(shared.game.area?.areaId || '');
+}
+
 function wanted() {
-  return shared.config?.tradeRequests?.card !== false && !!cardState.payload?.requests?.length;
+  const newest = cardState.payload?.requests?.[0];
+  return shared.config?.tradeRequests?.card !== false && !!newest && (safeArea() || Date.now() - newest.at < NOTICE_MS);
+}
+
+function syncClicks() {
+  shared.treqWin.setIgnoreMouseEvents(!safeArea());
 }
 
 function windowSize() {
@@ -104,8 +116,10 @@ async function showCard() {
   cardState.pendingDing = false;
   if (cardState.visible) return;
   placeRequestsWindow();
+  syncClicks();
   shared.treqWin.showInactive();
   cardState.visible = true;
+  cardState.shownAt = Date.now();
 }
 
 function hideCard() {
@@ -121,6 +135,7 @@ function hideCard() {
 function syncRequestsCard(focused = !!foregroundInfo().poeFocused) {
   if (focused && wanted()) {
     if (!cardState.visible) void showCard().catch((err) => dlog('pedidos de compra: card falhou', { msg: err.message }));
+    else syncClicks();
     return;
   }
   // A ding for a card that is not shown now must not play when it shows later.
@@ -141,6 +156,11 @@ function updateRequestsCard(payload, { ding = false } = {}) {
 
 function setRequestsGameFocus(focused) {
   syncRequestsCard(!!focused);
+}
+
+// A click right after the card appears was meant for the game.
+function cardJustShown() {
+  return Date.now() - cardState.shownAt < 700;
 }
 
 function isRequestsOpen() {
@@ -178,4 +198,4 @@ function registerRequestsWindowIpc({ onClose }) {
   });
 }
 
-Object.assign(exports, { updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, resizeRequestsWindow, registerRequestsWindowIpc });
+Object.assign(exports, { cardJustShown, updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, resizeRequestsWindow, registerRequestsWindowIpc });

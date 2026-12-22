@@ -21,7 +21,7 @@ const DEFAULT_CONFIG: AppConfig = {
   log: { file: null, character: '' },
   guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
-  hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: false, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, x: 50, y: 97 },
+  hud: { enabled: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: false, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, x: 50, y: 97 },
   hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F9', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: '', gameTree: 'P' },
   layouts: { enabled: true, pos: null, pinned: false },
   // New sections and keys need no migration: merge() fills them in.

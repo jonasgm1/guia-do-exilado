@@ -3,7 +3,7 @@ const { BrowserWindow, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
 const { hudSize, applyZoom } = require('./zoom.cjs');
-const { placeOnGame } = require('./game-place.cjs');
+const { placeOnGame, gameBounds } = require('./game-place.cjs');
 const overlays = require('./overlays.cjs');
 
 const DEFAULT_X = 50;
@@ -12,11 +12,21 @@ const DEFAULT_Y = 97;
 
 const percent = (v, def) => (Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : def);
 
+let placedKey = '';
+
 // Same place on the game window at any resolution; the player sets it in Settings, never with the mouse over the game.
+// Called on every focus poll while the strip shows: does nothing until the game window, the screen or the settings change.
 function placeHud() {
+  if (!shared.hudWin || shared.hudWin.isDestroyed()) return;
   const x = percent(shared.config?.hud?.x, DEFAULT_X);
   const y = percent(shared.config?.hud?.y, DEFAULT_Y);
-  placeOnGame(shared.hudWin, { fx: x / 100, fy: y / 100, anchor: y < 50 ? 'top' : 'bottom', ...hudSize() });
+  const size = hudSize();
+  const key = JSON.stringify([gameBounds(), size, x, y]);
+  if (key === placedKey) return;
+  placedKey = key;
+  applyZoom(shared.hudWin);
+  // The page aligns the strip inside the window by the same x, so 0% and 100% touch the edges.
+  placeOnGame(shared.hudWin, { fx: x / 100, fy: y / 100, anchor: [x / 100, y < 50 ? 0 : 1], ...size });
 }
 
 function createHudWindow() {
@@ -49,6 +59,7 @@ function createHudWindow() {
   shared.hudWin.loadURL(overlays.overlayUrl('hud'));
   shared.hudWin.webContents.on('did-finish-load', () => applyZoom(shared.hudWin));
   shared.hudWin.on('closed', () => (shared.hudWin = null));
+  placedKey = '';
   placeHud();
   shared.lastEnvKey = '';
 }

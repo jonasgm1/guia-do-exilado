@@ -141,6 +141,7 @@ function registerAppIpc() {
       shared.mainWin.webContents.setZoomFactor(appZoom());
       mainWindow.syncTitleBar();
     }
+    if (['x', 'y', 'opacity', 'scale', 'sizes'].some((k) => JSON.stringify(prev?.hud?.[k]) !== JSON.stringify(next.hud?.[k]))) shared.hudPreviewUntil = Date.now() + 3000;
     hudWindow.placeHud();
     shared.lastEnvKey = '';
     gameFocus.pollEnv();

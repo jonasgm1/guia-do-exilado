@@ -16,6 +16,9 @@
           @let tp = titleParts(s.stepTitle);
           <span class="txt"><app-guide-text [text]="tp.pre" [iconSize]="19" /><em><app-guide-text [text]="tp.hl" [iconSize]="19" /></em><app-guide-text [text]="tp.post" [iconSize]="19" /></span>
         </span>
+        @if (s.dest) {
+          <span class="it dest"><app-icon name="arrowRight" [size]="16" [stroke]="2" /> {{ s.dest }}</span>
+        }
       }
       @if (s.session; as r) {
         @if (r.mapTime) {
@@ -30,23 +33,16 @@
         <span class="it" [class.bad]="r.deaths > 0"><app-icon name="skull" [size]="16" [stroke]="2" /> <b>{{ r.deaths }}</b></span>
       }
       @if (s.level.char) {
-        <!-- Being above a map's level is normal: the comparison only matters in the campaign. -->
-        <span [class]="'it' + (s.mode === 'campaign' ? ' lvl-' + s.level.state : '')">
+        <!-- Colour only warns about being below the area; above it is normal. -->
+        <span [class]="'it' + (s.mode === 'campaign' && !s.level.diff.startsWith('+') ? ' lvl-' + s.level.state : '')">
           {{ 'level.char' | t }} <b>{{ s.level.char }}</b>
           @if (s.mode === 'campaign' && s.level.diff) {
             <span>({{ s.level.diff }})</span>
           }
         </span>
       }
-      @if (s.mode === 'campaign' && s.timer.enabled) {
+      @if (s.mode === 'campaign' && s.timer.enabled && s.timer.state !== 'idle') {
         <span class="it" [class.muted]="s.timer.state !== 'running'"><app-icon name="timer" [size]="16" [stroke]="2" /> <b>{{ s.timer.total }}</b></span>
-      }
-      @for (a of s.alarms; track $index) {
-        <span class="it alarm" [class.ringing]="a.ringing" [class.muted]="a.paused">
-          <app-icon name="bell" [size]="16" [stroke]="2" />
-          {{ a.label }}
-          <b>{{ a.ringing ? ('tools.done' | t) : a.time }}</b>
-        </span>
       }
     </div>
     @if (s.bonuses.length || s.optional) {
@@ -60,8 +56,11 @@
       </div>
     }
   </div>
-  <!-- Tracked by its key: a new area or level draws the notice again and the animation fades it out. -->
-  @for (k of s.alert ? [s.alert] : []; track k) {
-    <div class="alert">{{ 'level.under' | t }} ({{ s.level.diff }})</div>
+  <!-- Tracked by key: a new area or level draws the notice again and the animation fades it out. -->
+  @for (n of s.alert ? [s.alert] : []; track n.key) {
+    <div class="alert">{{ 'level.under' | t }} ({{ n.diff }})</div>
+  }
+  @for (label of s.alarms; track $index) {
+    <div class="alert alarm"><app-icon name="bell" [size]="16" [stroke]="2" /> {{ label }} <b>{{ 'tools.done' | t }}</b></div>
   }
 }

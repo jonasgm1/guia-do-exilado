@@ -94,6 +94,28 @@ test('the history area equal to the step target does not advance (it is where th
   assert.equal(id(), 'a1-01');
 });
 
+test('back to an area left halfway for town: its step returns, and the next town visit moves on again', () => {
+  const { go, id } = open({ step: 'a2-15', initial: 'g2_5_2' });
+  go('g2_town');
+  assert.equal(id(), 'a2-16');
+  go('g2_5_2');
+  assert.equal(id(), 'a2-15');
+  go('g2_town', 'g2_6');
+  assert.equal(id(), 'a2-17');
+});
+
+test('Act 4 islands out of order: each new island shows its own step; an island already done does not undo progress', () => {
+  const { go, id } = open({ step: 'a4-01', initial: 'g4_town' });
+  go('g4_7');
+  assert.equal(id(), 'a4-14');
+  go('g4_town', 'g4_1_1');
+  assert.equal(id(), 'a4-02');
+  go('g4_1_2');
+  assert.equal(id(), 'a4-03');
+  go('g4_town', 'g4_2_1', 'g4_7');
+  assert.equal(id(), 'a4-05');
+});
+
 test('optional side area (Mud Burrow g1_3) does not move the step; coming back neither', () => {
   const { go, id } = open({ step: 'a1-05', initial: 'g1_2' });
   go('g1_3');

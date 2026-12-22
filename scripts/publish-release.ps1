@@ -4,7 +4,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Tag,
   [Parameter(Mandatory = $true)][string]$NotesFile,
-  [string]$Repo = 'zahduk/guia-do-exilado'
+  [string]$Repo = 'jonasgm1/guia-do-exilado'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -67,8 +67,8 @@ $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 # Everything is checked before touching GitHub: the app updater must never see a release without its files.
 if ($Tag -ne "v$version") { throw "A tag $Tag nao bate com a versao do package.json (v$version)." }
 $files = @(
-  @{ Path = "release\Guia do Exilado-$version-portatil.exe"; Name = "Guia-do-Exilado-$version-portatil.exe" },
-  @{ Path = "release\Guia do Exilado-$version-instalador.exe"; Name = "Guia-do-Exilado-$version-instalador.exe" }
+  @{ Path = "release\Guia do Exilado NuvyTech-$version-portatil.exe"; Name = "Guia-do-Exilado-$version-portatil.exe" },
+  @{ Path = "release\Guia do Exilado NuvyTech-$version-instalador.exe"; Name = "Guia-do-Exilado-$version-instalador.exe" }
 )
 $asarTime = (Get-Item -LiteralPath $asarPath).LastWriteTime
 # Last commit that changed what goes into the package (scripts, data importers and docs stay out of it).

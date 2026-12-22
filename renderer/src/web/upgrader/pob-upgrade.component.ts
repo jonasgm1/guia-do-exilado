@@ -307,12 +307,12 @@ export class PobUpgradeComponent implements OnInit, OnDestroy {
     };
   }
 
-  // Name shown next to "lock the base": the unique's name, else the base.
+  // Base shown next to "lock the base"; a unique has its own option ("only this unique").
   protected readonly lockBaseLabel = computed(() => {
+    if (this.tempBaselineRaw()) return this.tempBaselineLabel();
     const eq = this.activeSlot()?.equipped;
-    if (!eq?.base_name) return '';
-    const name = eq.rarity?.toLowerCase() === 'unique' && eq.name ? eq.name : eq.base_name;
-    return this.itemName(name);
+    if (!eq?.base_name || eq.rarity?.toLowerCase() === 'unique') return '';
+    return this.itemName(eq.base_name);
   });
 
   protected perDivine(it: PobTraderResultItem): string {

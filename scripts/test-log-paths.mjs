@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { findClientLogs, rankClientLogs } = require('../main/src/host-files/poe-paths.cjs');
+const { findClientLogs, rankClientLogs, installLocation } = require('../main/src/host-files/poe-paths.cjs');
 const { LogWatcher, parseLine } = require('../main/src/host-files/log-watcher.cjs');
 
 let checked = 0;
@@ -223,6 +223,13 @@ await test('Portuguese client in D:\\Jogos: the log is found and the level is re
     w.stop();
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the folder the game installer wrote in the registry', () => {
+  const reg = (v) => `\r\nHKEY_CURRENT_USER\\Software\\GrindingGearGames\\Path of Exile 2\r\n    InstallLocation    REG_SZ    ${v}\r\n\r\n`;
+  assert.equal(installLocation(reg('D:\\Poe2\\')), 'D:\\Poe2');
+  assert.equal(installLocation(reg('C:\\Jogos PC\\Path of Exile 2')), 'C:\\Jogos PC\\Path of Exile 2');
+  assert.equal(installLocation(''), '');
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `log do jogo: ${checked} testes OK`);

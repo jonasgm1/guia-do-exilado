@@ -17,7 +17,7 @@ de terceiros: cada tecla ou clique seu faz no máximo uma ação no jogo, e nada
 - **A área de transferência**: só quando você copia um item no jogo, com a omnikey, o Ctrl+D, o Ctrl+Shift+C ou o seu
   próprio Ctrl+C. O que outros programas copiam não é lido. Com uma sessão aberta na aba Lucro, o item copiado só
   vira uma pergunta ("Adicionar aos ganhos?"): nada entra na conta sem você clicar.
-  próprio Ctrl+C. O que outros programas copiam não é lido. Com "Devolver a área de transferência" ligado (Configurações → Preço),
+  Com "Devolver a área de transferência" ligado (Configurações → Preço),
   o app guarda o que já estava copiado antes do Ctrl+C e põe de volta logo depois, sem olhar nem enviar nada.
 - **Qual janela está na frente**: para os atalhos só funcionarem com o PoE2 em foco.
 - **A posição e os cliques do mouse**: só com a árvore de passivas aberta (Alt+T), para o desenho acompanhar quando você
@@ -74,7 +74,7 @@ each key press or click of yours does at most one action in the game, and nothin
 - **The clipboard**: only when you copy an item in the game, with the omnikey, Ctrl+D, Ctrl+Shift+C or your own
   Ctrl+C. What other programs copy is not read. With a session open in the Profit tab, the copied item only becomes a
   question ("Add to the gains?"): nothing is counted until you click.
-  Ctrl+C. What other programs copy is not read. With "Give the clipboard back" on (Settings → Price), the app keeps
+  With "Give the clipboard back" on (Settings → Price), the app keeps
   what was already copied before the Ctrl+C and puts it back right after, without looking at it or sending it anywhere.
 - **Which window is in front**: so the hotkeys only work with PoE2 focused.
 - **The mouse position and clicks**: only with the passive tree open (Alt+T), so the drawing follows when you drag the

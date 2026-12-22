@@ -43,10 +43,4 @@ export class LevelService {
     if (s === 'edge') return 'level.edge';
     return (d ?? 0) > 0 ? 'level.over' : 'level.under';
   });
-
-  readonly recommended = computed(() => {
-    const a = this.data.area(this.log.areaId());
-    if (!a || a.levelMin == null) return '';
-    return a.levelMax != null && a.levelMax !== a.levelMin ? `${a.levelMin}–${a.levelMax}` : `${a.levelMin}`;
-  });
 }

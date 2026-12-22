@@ -9,6 +9,8 @@ import type { FlatStep } from '../background/models';
 
 const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
+// The islands of Act 4 can be done in any order.
+const FREE_ORDER_ACT = 4;
 // Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
 const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
 
@@ -27,6 +29,8 @@ export class GuideEngine {
   private respawnPending = 0;
   // The game regenerates the same area on "Respawn at checkpoint" and on reload.
   private lastAreaId: string | null = null;
+  // Areas already walked: only a new one can take the guide to a step out of order.
+  private readonly walked = new Set<string>();
 
   readonly steps = computed<FlatStep[]>(() => {
     // Optional-tagged steps carry no style tag, so they follow the "Complete only" rule.
@@ -75,6 +79,7 @@ export class GuideEngine {
     const saved = this.state.get().guide.stepId;
     this.currentId.set((saved && REMOVED_STEPS[saved]) || saved);
     this.ended.set(!!this.state.get().guide.finished);
+    for (const s of this.steps().slice(0, this.index() + 1)) this.walked.add(s.area);
     this.log.area$.subscribe((ev) => this.onArea(ev.areaId, ev.initial));
     this.log.login$.subscribe(() => {
       // Went back to character selection: the next one may be at another point of the campaign.
@@ -127,6 +132,8 @@ export class GuideEngine {
   private onArea(areaId: string, initial: boolean): void {
     const prevArea = this.lastAreaId;
     this.lastAreaId = areaId;
+    const firstVisit = !this.walked.has(areaId);
+    this.walked.add(areaId);
     // Respawn after death (up to 5 min later): does not count as entering the destination.
     if (!initial && this.respawnPending && Date.now() - this.respawnPending < 5 * 60 * 1000) {
       this.respawnPending = 0;
@@ -186,6 +193,19 @@ export class GuideEngine {
     // Skipped stages: look ahead for a step in this area (towns are ignored, the player returns to them all the time).
     if (this.data.isTown(areaId) || cur.area === areaId) return;
     const start = this.index();
+    // Went to town halfway through an area and came back: that step is still open; the next town visit moves on again.
+    const left = steps[start - 1];
+    if (left?.area === areaId && left.target === cur.area && this.data.isTown(cur.area)) {
+      this.setIndex(start - 1, false);
+      return;
+    }
+    if (firstVisit && act === FREE_ORDER_ACT && act === cur.act) {
+      const k = steps.findIndex((s) => s.act === act && s.area === areaId);
+      if (k >= 0) {
+        this.setIndex(k, false);
+        return;
+      }
+    }
     for (let k = start + 1; k < Math.min(steps.length, start + 1 + SYNC_LOOKAHEAD); k++) {
       if (steps[k].area === areaId) {
         this.setIndex(k, false);

@@ -69,17 +69,19 @@ function checkPlannerJson(text) {
     return null;
   }
   if (!isObj(j)) return null;
+  // The site leaves an empty list out.
+  const { passives = [], skills = [], inventory_slots = [] } = j;
   const ascendancy = typeof j.ascendancy === 'string' ? j.ascendancy : '';
   if (!RE_ASCENDANCY.test(ascendancy)) return null;
   if (
-    !listOf(j.passives, MAX.passives, (p) => typeof p.id === 'string' && RE_PASSIVE_ID.test(p.id))
+    !listOf(passives, MAX.passives, (p) => typeof p.id === 'string' && RE_PASSIVE_ID.test(p.id))
   )
     return null;
-  if (!listOf(j.skills, MAX.skills, (s) => typeof s.id === 'string' && s.id.length <= 200))
+  if (!listOf(skills, MAX.skills, (s) => typeof s.id === 'string' && s.id.length <= 200))
     return null;
   if (
     !listOf(
-      j.inventory_slots,
+      inventory_slots,
       MAX.slots,
       (s) => typeof s.inventory_id === 'string' && s.inventory_id.length <= 40,
     )
@@ -91,10 +93,10 @@ function checkPlannerJson(text) {
       : '';
   return {
     ascendancy,
-    inventory_slots: j.inventory_slots,
+    inventory_slots,
     name,
-    passives: j.passives,
-    skills: j.skills,
+    passives,
+    skills,
   };
 }
 

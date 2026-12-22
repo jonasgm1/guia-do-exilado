@@ -80,13 +80,14 @@ function saveWidgetPosition(kind) {
   widgetStore.write(widgetPos);
 }
 
-// A ringing alarm always shows.
+// A ringing alarm always shows: in the strip (no clicks) while it is on screen, else in the card.
 function evalWidgets(fg = shared.lastFg) {
   if (!widgetState) return;
   const inGame = !fg.available || fg.poeFocused || BrowserWindow.getFocusedWindow() !== null;
   const ringing = widgetState.alarms.some((a) => a.state === 'ringing');
+  const strip = !!shared.hudWin && !shared.hudWin.isDestroyed() && shared.hudWin.isVisible();
   const want = {
-    alarm: !!widgetState.alarmOverlay && widgetState.alarms.length > 0 && (inGame || ringing),
+    alarm: !strip && !!widgetState.alarmOverlay && widgetState.alarms.length > 0 && (inGame || ringing),
     note: widgetState.notes.length > 0 && inGame,
     profit: !!widgetState.profit && inGame,
   };
