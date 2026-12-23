@@ -40,14 +40,14 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Abrir o app durante a partida' },
       {
         t: 'p',
-        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, na **Comece aqui → Início**. Ao clicar de volta no jogo, o Guia some.',
+        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, em **Comece aqui → Todos os atalhos**. Ao clicar de volta no jogo, o Guia some.',
       },
       { t: 'h', text: 'Fechar e atualizar' },
       {
         t: 'list',
         items: [
           'O **X** da janela só esconde o app. Para fechar de vez, use **Sair** no ícone da bandeja, ao lado do relógio do Windows.',
-          'Quando sai uma versão nova, o rodapé mostra o aviso com o botão **Instalar**. O mesmo botão fica em **Configurações → Versão**.',
+          'Quando sai uma versão nova, o rodapé mostra o aviso com o botão **Atualizar agora**. O mesmo botão fica em **Configurações → Versão**.',
           'Configurações, buscas salvas, builds e notas continuam depois de atualizar.',
         ],
       },
@@ -125,7 +125,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           '**Criar busca**: escolha o que você quer encontrar. O painel **Sua busca** mostra o que foi marcado, o Regex pronto e os botões para copiar e salvar.',
-          '**Minhas buscas**: todas as suas buscas num lugar só, com **Copiar**, **Trade** e **Editar**. A estrela coloca a busca no menu rápido ([[hk:regexMenu]]). Embaixo ficam as **Buscas prontas** do vendedor, para a campanha.',
+          '**Minhas buscas**: todas as suas buscas separadas por categoria. Clique em uma para copiar. A lupa mostra o que ela procura, a estrela coloca a busca no menu rápido ([[hk:regexMenu]]) e os três pontinhos têm **Editar**, **Renomear** e **Excluir**. Embaixo ficam as **Buscas prontas** do vendedor, para a campanha.',
         ],
       },
       { t: 'h', text: 'Tablets, Relics e Bases de itens' },
@@ -135,7 +135,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'p',
-        text: 'A mesma busca serve para o baú e para o trade: **Copiar regex** leva para o jogo e **Abrir no Trade** abre o site com as mesmas escolhas.',
+        text: 'A mesma busca serve para o baú e para o trade: **Copiar** leva para o jogo e **Trade** abre o site com as mesmas escolhas.',
       },
       { t: 'h', text: 'Menu rápido' },
       {
@@ -166,25 +166,25 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'Você marca uma vez os modificadores que atrapalham e os que você procura, e o Guia do Exilado usa essas escolhas para montar as buscas do baú e do trade.',
       },
-      { t: 'h', text: 'Perfil' },
-      { t: 'p', text: 'O perfil é dividido em duas partes:' },
+      { t: 'h', text: 'Busca' },
+      {
+        t: 'p',
+        text: 'A tela abre com a sua busca pronta. Clique em **Copiar** e cole no baú com Ctrl+F e Ctrl+V, ou em **Trade** para procurar Waystones no site com a mesma busca. Liga, tier e preço valem só para o Trade.',
+      },
+      { t: 'p', text: 'Clique em **Mudar modificadores** para escolher o que entra na busca:' },
       {
         t: 'list',
         items: [
-          '**Evitar modificadores**: marque de 1 a 3 caveiras nos modificadores que atrapalham a sua build. Quanto mais caveiras, mais perigoso o modificador.',
-          '**Procurar modificadores**: marque de 1 a 3 estrelas nos modificadores que você quer encontrar, como quantidade de itens, raridade ou tamanho dos grupos de monstros. Se quiser, defina um valor mínimo.',
+          '**Quero**: clique uma vez no modificador que você procura. Nas propriedades, como raridade ou tamanho dos grupos de monstros, dá para colocar um valor mínimo.',
+          '**Não quero**: clique duas vezes no modificador que atrapalha a sua build.',
+          '**Desmarcar**: clique mais uma vez.',
         ],
       },
-      { t: 'p', text: 'Você pode criar vários perfis, por exemplo um para cada build ou para cada estratégia de farm.' },
-      { t: 'h', text: 'RegEx e Trade' },
+      { t: 'p', text: 'O que você marca fica guardado em perfis. Nos três pontinhos dá para criar outros, por exemplo um para cada build ou para cada estratégia de farm.' },
+      { t: 'h', text: 'Histórico de mapas e Sessões' },
       {
         t: 'p',
-        text: 'Com o perfil pronto, a aba **RegEx** monta uma busca para o baú que esconde os Waystones perigosos e destaca os que têm o que você procura. A aba **Trade** usa as mesmas escolhas para procurar Waystones no site de trade, com filtros de liga, tier, preço e corrupção.',
-      },
-      { t: 'h', text: 'Histórico' },
-      {
-        t: 'p',
-        text: 'O Guia do Exilado anota cada mapa que você faz. Escolha um mapa da lista para ver o layout, o chefe e como foram as suas passadas: quantas vezes você fez, o tempo médio, o melhor tempo e em quantas você morreu.',
+        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, escolha um mapa da lista para ver o layout, o chefe e como foram as suas passadas: quantas vezes você fez, o tempo médio, o melhor tempo e em quantas você morreu. Em **Sessões**, você vê como foi cada vez que jogou.',
       },
       { t: 'h', text: 'Painel do Waystone' },
       {
@@ -456,7 +456,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'sliders',
     title: 'Ferramentas',
     short: 'Funções menores do dia a dia.',
-    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Craft e Instill em **Itens**; Economia e Busca ao vivo em **Mercado**; Macros, Alarmes e Notas em **Ferramentas**.',
+    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Economia em **Em destaque**; Craft e Instill em **Itens**; Busca ao vivo, Macros, Alarmes, Notas e Roleta de classe em **Ferramentas**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {
@@ -472,7 +472,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Instill' },
       {
         t: 'p',
-        text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Depois, clique numa passiva para buscá-la no jogo.',
+        text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Em **Todas** você vê também o que falta para as outras. **Buscar no jogo** acha a passiva para você.',
       },
       { t: 'h', text: 'Alarmes e Notas' },
       {
@@ -509,43 +509,6 @@ export const HELP_PT: HelpSection[] = [
         text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez.',
       },
       { t: 'goto', label: 'Abrir Configurações', route: '/configuracoes' },
-    ],
-  },
-  {
-    id: 'problemas',
-    icon: 'info',
-    title: 'Problemas comuns',
-    short: 'Problemas comuns.',
-    intro: 'Se alguma coisa não estiver funcionando, veja abaixo as situações mais comuns e como resolver cada uma.',
-    blocks: [
-      {
-        t: 'faq',
-        items: [
-          {
-            q: 'Os atalhos não fazem nada',
-            a: 'Os atalhos só funcionam com o jogo aberto na tela. Se aparecer um **!** vermelho no topo do app, o jogo está aberto como administrador: abra o jogo normalmente ou abra o Guia também como administrador. Se outro programa usa a mesma tecla, troque-a em **Comece aqui → Início**.',
-          },
-          { q: 'Os painéis não aparecem por cima do jogo', a: 'Deixe o jogo em **janela** ou **tela cheia sem bordas**. Em tela cheia comum, o Windows não deixa nada aparecer por cima.' },
-          {
-            q: 'O rodapé não mostra "Acompanhando o jogo"',
-            a: 'Vá em **Configurações → Integrações** e escolha o arquivo Client.txt, que fica na pasta logs, dentro da pasta do jogo.',
-          },
-          {
-            q: 'O guia da campanha não avança',
-            a: 'O guia avança quando você entra na área de destino. Entre numa área mais à frente para ele se ajustar ou use **Próxima etapa**.',
-          },
-          { q: 'As buscas de Regex não encontram nada', a: 'Confira se o **idioma do jogo** nas Configurações é o mesmo que você usa no Path of Exile 2.' },
-          { q: 'O Upgrader não encontra o Path of Building 2', a: 'Indique a pasta do Path of Building 2 em **Configurações → Integrações**.' },
-          {
-            q: 'O jogo trava com o app aberto',
-            a: 'Ligue **Desativar aceleração por hardware** em **Configurações → Geral e interface** e reinicie o app.',
-          },
-          {
-            q: 'O Windows avisa "aplicativo não reconhecido"',
-            a: 'Esse aviso é comum em programas independentes. Clique em **Mais informações** e depois em **Executar assim mesmo**.',
-          },
-        ],
-      },
     ],
   },
 ];

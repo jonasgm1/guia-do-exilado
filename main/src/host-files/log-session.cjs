@@ -124,4 +124,6 @@ function registerLogIpc() {
   });
 }
 
-Object.assign(exports, { createWatcher, stopWatcher, startWatcher, registerLogIpc });
+const hasLogFile = () => !!watcher?.file;
+
+Object.assign(exports, { hasLogFile, createWatcher, stopWatcher, startWatcher, registerLogIpc });

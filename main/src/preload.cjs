@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('exilado', {
     openExports: () => ipcRenderer.invoke('shell:openExports'),
     exportCharacterData: () => ipcRenderer.invoke('export:characterData'),
     openItemLog: () => ipcRenderer.invoke('shell:openItemLog'),
+    openDebugLog: () => ipcRenderer.invoke('shell:openDebugLog'),
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   },
   channel: {
@@ -229,6 +230,7 @@ contextBridge.exposeInMainWorld('exilado', {
     renew: (id) => ipcRenderer.invoke('live:renew', String(id ?? '')),
     start: (id) => ipcRenderer.invoke('live:start', String(id ?? '')),
     startAll: () => ipcRenderer.invoke('live:start-all'),
+    stop: (id) => ipcRenderer.invoke('live:stop', String(id ?? '')),
     remove: (id) => ipcRenderer.invoke('live:remove', String(id ?? '')),
     clearFound: () => ipcRenderer.invoke('live:clear-found'),
     travel: (key) => ipcRenderer.invoke('live:travel', String(key ?? '')),

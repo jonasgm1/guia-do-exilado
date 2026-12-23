@@ -60,12 +60,12 @@ export class ShellComponent {
   });
 
   protected openProblem(): void {
-    void this.router.navigateByUrl('/ajuda?tab=inicio');
+    void this.router.navigateByUrl('/ajuda?v=fix');
   }
   // Injected here so alarms keep counting and ringing without opening the tab.
   private readonly tools = inject(ToolsService);
   private readonly widgetSync = inject(WidgetSyncService);
-  // Records map runs even without opening the tab.
+  // Records map runs even without opening the Map history screen.
   private readonly mapTracker = inject(MapTrackerService);
   protected readonly lootfilterNotice = inject(LootfilterNoticeService);
   // The Castles entry shows only while the league has a castle war.
@@ -110,7 +110,7 @@ export class ShellComponent {
     const cfg = inject(ConfigService);
     const welcome = effect(() => {
       if (!cfg.loaded()) return;
-      if (!cfg.config().ui.welcomed) void this.router.navigateByUrl('/ajuda?tab=inicio');
+      if (!cfg.config().ui.welcomed) void this.router.navigateByUrl('/ajuda');
       welcome.destroy();
     });
     inject(MotionService).start();

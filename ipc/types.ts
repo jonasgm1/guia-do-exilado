@@ -313,6 +313,7 @@ export interface AnointRecipe {
   name: string;
   stats: string[];
   recipe: string[];
+  icon: string;
 }
 
 export interface Pob2GemInfo {
@@ -833,6 +834,8 @@ export interface ExiladoBridge {
     /** Writes itens-copiados.txt, personagem.json and build.json to Documents/Guia do Exilado/exportacao, opens it and returns its path. */
     exportCharacterData(): Promise<string>;
     openItemLog(): Promise<boolean>;
+    // Writes the support details in debug.log and opens its folder; false when the file is not there.
+    openDebugLog(): Promise<boolean>;
     openExternal(url: string): Promise<boolean>;
   };
   channel: {
@@ -1354,6 +1357,8 @@ export interface ExiladoLiveApi {
   // Turns on a saved search that is off (start) or as many as fit (startAll).
   start(id: string): Promise<PriceReply<LiveState>>;
   startAll(): Promise<PriceReply<LiveState>>;
+  // Turns it off; it stays on the list.
+  stop(id: string): Promise<PriceReply<LiveState>>;
   remove(id: string): Promise<PriceReply<LiveState>>;
   clearFound(): Promise<PriceReply<LiveState>>;
   travel(key: string): Promise<PriceReply<{ success: boolean }>>;
@@ -1673,6 +1678,14 @@ export interface PatrimonyItem {
   unique: boolean;
 }
 
+export interface PatrimonyPoint {
+  at: number;
+  // Total of the checked tabs at that time, in Divine.
+  div: number;
+  // Value of every tab, unchecked ones included; missing in old points.
+  tabs?: [string, number][];
+}
+
 export interface PatrimonySaved {
   league: string;
   account: string;
@@ -1688,8 +1701,8 @@ export interface PatrimonySaved {
   items: PatrimonyItem[];
   // Unchecked tabs (left out of the value).
   off: string[];
-  // One point per update, oldest first (value of the checked tabs in Divine).
-  history: { at: number; div: number }[];
+  // One point per update, oldest first.
+  history: PatrimonyPoint[];
 }
 
 export interface PatrimonyProgress {

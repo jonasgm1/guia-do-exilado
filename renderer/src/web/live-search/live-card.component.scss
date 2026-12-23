@@ -124,7 +124,8 @@ button {
     cursor: default;
   }
 }
-.go {
+.go,
+.go:disabled:hover {
   border-color: var(--visit-line);
   background: var(--visit-bg);
   color: var(--visit-text);
@@ -137,6 +138,19 @@ button {
     color: #b9e6c0;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+  }
+}
+.renew,
+.renew:disabled:hover {
+  border-color: var(--renew-line);
+  background: var(--renew-bg);
+  color: var(--renew-text);
+  app-icon {
+    color: var(--renew);
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--renew);
+    color: #fff;
   }
 }
 .hero-acts button {

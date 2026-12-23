@@ -1,8 +1,5 @@
 <!-- Each tool opens from the side menu; ?tab= picks it. -->
 <div class="tool-page">
-  @if (showTabs()) {
-    <app-page-head class="tool-tabs" [tabs]="pageTabs" [active]="tab()" (select)="selectTab($event)" />
-  }
   @switch (tab()) {
     @case ('league') {
       <app-league />
@@ -15,7 +12,7 @@
       <app-profit />
     }
     @case ('macros') {
-      <app-macros [embedded]="true" />
+      <app-macros />
     }
     @case ('craft') {
       <app-craft />
