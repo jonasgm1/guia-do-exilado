@@ -22,8 +22,12 @@ function overlaySize(kind) {
   return Number.isFinite(v) && v > 0 ? Math.max(SIZE_MIN, Math.min(SIZE_MAX, v)) : 1;
 }
 
+// Same scale as the price check: these pages are designed in its px, and 100% keeps the text size it had. The strip (hud) is not one of them.
+const PRICE_SCALE_KINDS = new Set(['alarm', 'note', 'profit', 'gems', 'follow', 'notice', 'castles', 'treq', 'live', 'layouts', 'runes', 'stash', 'compare']);
+const PRICE_FONT_BOOST = 1.3;
+
 function kindZoom(kind) {
-  return overlayZoom() * overlaySize(kind);
+  return overlayZoom() * overlaySize(kind) * (PRICE_SCALE_KINDS.has(kind) ? PRICE_FONT_BOOST : 1);
 }
 
 function hudSize() {
@@ -31,35 +35,28 @@ function hudSize() {
   return { width: Math.round(BASE_HUD.width * z), height: Math.round(BASE_HUD.height * z) };
 }
 
-const ITEM_SCALE = 0.7;
-
-// A Waystone card uses the price check's scale and width, so both overlays read the same.
+// The item card uses the price check's scale and width, so both overlays read the same.
 function itemZoom() {
-  return shared.itemMap ? priceZoom() : overlayZoom() * ITEM_SCALE;
+  return priceZoom();
 }
 
 function itemWidth() {
-  return shared.itemMap ? priceWidth() : Math.round(600 * itemZoom());
+  return priceWidth();
 }
 
-function regexZoom() {
-  return overlayZoom() * 0.95;
+function menuZoom() {
+  return overlayZoom() * PRICE_FONT_BOOST;
 }
 
-function regexWidth() {
-  return Math.round(400 * regexZoom());
-}
-
-function macroWidth() {
-  return regexWidth();
+// Macro and regex menus.
+function menuWidth() {
+  return Math.round(306 * menuZoom());
 }
 
 function priceZoom() {
   return kindZoom('price') * PRICE_FONT_BOOST;
 }
 
-// 1.3: at 1080p the page is drawn at ~0.9 (was 0.75), close to other trade overlays; mods were too small to read (17/12/2026).
-const PRICE_FONT_BOOST = 1.3;
 // Page width in design px; wider than before so mod lines fit.
 const PRICE_PAGE_WIDTH = 460;
 
@@ -67,16 +64,15 @@ function priceWidth() {
   return Math.round(PRICE_PAGE_WIDTH * priceZoom());
 }
 
-// Zone layouts, gems and runes use plain kindZoom: their text follows the price window through overlay-type.scss.
-// 0.97: the PoB2 card text lands on the same screen size as the price check mods and labels (10/12/2026, was 0.9).
-const CARD_SCALE = 0.97;
-
 function compareZoom() {
-  return kindZoom('compare') * CARD_SCALE;
+  return kindZoom('compare');
 }
 
+// The price check's width plus the room around the panel.
+const COMPARE_PAGE_WIDTH = PRICE_PAGE_WIDTH + 8;
+
 function compareWidth() {
-  return Math.round(440 * compareZoom());
+  return Math.round(COMPARE_PAGE_WIDTH * compareZoom());
 }
 
 function appZoom() {
@@ -87,7 +83,7 @@ function zoomOf(win) {
   if (win === shared.itemWin) return itemZoom();
   if (win === shared.compareWin) return compareZoom();
   if (win === shared.priceWin || win === shared.priceTipWin) return priceZoom();
-  if (win === shared.regexWin || win === shared.macroWin) return regexZoom();
+  if (win === shared.regexWin || win === shared.macroWin) return menuZoom();
   if (win === shared.hudWin) return kindZoom('hud');
   if (win === shared.layoutWin) return kindZoom('layouts');
   // --- slot: gems ---
@@ -117,4 +113,4 @@ function applyZoom(win) {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoomOf(win));
 }
 
-Object.assign(exports, { appZoom, hudSize, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, macroWidth, regexWidth, itemZoom });
+Object.assign(exports, { appZoom, hudSize, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, menuZoom, menuWidth, itemZoom });

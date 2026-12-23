@@ -46,7 +46,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: live ---
   live: { card: true, sound: true, volume: 0.6, pos: null, pinned: false },
   // --- slot: whiteboard ---
-  whiteboard: { enabled: true, color: '#ff9b4a', width: 5, bar: null, collapsed: false },
+  whiteboard: { enabled: true, color: '#ff9b4a', width: 5, medalAt: null, collapsed: false },
   // --- slot: castles ---
   castles: { account: '', league: '', card: false, notifyAttack: true, notifyLost: true, follow: [], faction: '', pos: null, pinned: false },
   // --- slot: treq ---
@@ -56,7 +56,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: display ---
   display: { ultrawide: 'auto' },
 
-  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', defaultAll: false, restoreClipboard: false },
+  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', bestMods: true, defaultAll: false, restoreClipboard: false },
   pob: { enabled: false, pobPath: '', activeProfileId: '', profiles: [], overlayPosition: 'cursor' },
   character: { profileId: '', pastedAt: 0, level: null, className: '', ascendancy: '', sourceUrl: '' },
   macros: {

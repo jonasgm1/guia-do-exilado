@@ -13,7 +13,10 @@ import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimon
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
 import { demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
+import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch } from '../upgrader/upgrader-demo';
 import { demoTree } from '../passive-tree/tree-demo';
+
+const upgraderDemo = (): boolean => /^#\/upgrader\?.*demo=1/.test(location.hash);
 
 export type * from '../../../../ipc/types';
 
@@ -115,11 +118,10 @@ function browserFallback(): ExiladoBridge {
       validate: async () => ({ ok: false, error: appOnly() }),
       pickFolder: async () => null,
       pickXml: async () => null,
-      importCode: async () => ({ ok: false, error: appOnly() }),
-      loadBuild: async () => ({ ok: false, error: appOnly() }),
-      listPresets: async () => ({ ok: false, error: appOnly() }),
-      setPreset: async () => ({ ok: false, error: appOnly() }),
-      evaluate: async () => ({ ok: false, error: appOnly() }),
+      // Browser test: #/upgrader?demo=1 (upgrader-demo.ts).
+      loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
+      setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
+      evaluate: async (o) => (upgraderDemo() ? { ok: true, data: demoEvaluate(o.itemRaw) } : { ok: false, error: appOnly() }),
       deleteXml: async () => false,
       // Browser test: #/meu-personagem?demo=1 reads the sample character (character-demo.ts).
       buildData: async (profileId) =>
@@ -218,7 +220,7 @@ function browserFallback(): ExiladoBridge {
     },
 
     // --- slot: rewards ---
-    // Browser test: #/rewards?demo=1 (Well of Souls), ?demo=ritual, ?demo=progress, ?demo=items or ?demo=fail; the settings block shows with localStorage gde-rscan = 1.
+    // Browser test: #/rewards?demo=1 (Well of Souls), ?demo=ritual, ?demo=remnant, ?demo=progress, ?demo=items or ?demo=fail; the settings block shows with localStorage gde-rscan = 1.
     rewardsScan: {
       available: async () => localStorage.getItem('gde-rscan') === '1',
       onShow: (cb) => {
@@ -226,12 +228,14 @@ function browserFallback(): ExiladoBridge {
         if (demo) setTimeout(() => cb(demoRewardsPayload(demo)), 0);
         return () => {};
       },
+      painted: () => {},
       close: () => {},
     },
 
     // --- slot: character ---
     character: {
-      import: async (input) => (input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
+      import: async (input) => (upgraderDemo() ? demoImport() : input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
+      openFile: async () => ({ ok: false, code: 'cancelled' }),
       stage: async () => (/[?&]demo=1/.test(location.hash) ? demoCharacterStage() : null),
     },
 
@@ -330,7 +334,7 @@ function browserFallback(): ExiladoBridge {
     // Browser test: #/castelos?demo=1 and #/castles-card?demo=1 use sample data (castles-demo.ts).
     castles: ((): ExiladoBridge['castles'] => {
       const demo = () => /[?&]demo=1/.test(location.hash);
-      const none = { status: 'no-war' as const, league: '', leagues: [], updatedAt: '', fetchedAt: 0, nextAt: 0, castles: [], events: [], dayStart: null, account: '' };
+      const none = { status: 'no-war' as const, league: '', leagues: [], updatedAt: '', fetchedAt: 0, nextAt: 0, readyAt: 0, castles: [], events: [], dayStart: null, account: '' };
       const state = async () => (demo() ? demoCastlesState() : none);
       return {
         state,
@@ -469,10 +473,10 @@ function browserFallback(): ExiladoBridge {
       onUpdate: noop,
     },
     pobTrader: {
-      getMeta: async () => ({ ok: false, error: appOnly() }),
+      getMeta: async () => (upgraderDemo() ? { ok: true, data: demoMeta() } : { ok: false, error: appOnly() }),
       detectSlot: async () => ({ ok: false, error: appOnly() }),
       listSlotMods: async () => ({ ok: false, error: appOnly() }),
-      searchUpgrades: async () => ({ ok: false, error: appOnly() }),
+      searchUpgrades: async () => (upgraderDemo() ? { ok: true, data: demoSearch() } : { ok: false, error: appOnly() }),
       evaluateUrl: async () => ({ ok: false, error: appOnly() }),
       onProgress: noop,
       openFromItem: () => {},
@@ -504,7 +508,7 @@ function browserFallback(): ExiladoBridge {
       authStatus: async () => ({ ok: true, data: { loggedIn: false, account: '' } }),
       login: async () => ({ ok: false, error: appOnly() }),
       logout: async () => ({ ok: false, error: appOnly() }),
-      whisper: () => {},
+      whisper: async () => 'failed',
       travel: async () => ({ ok: false, error: appOnly() }),
       logUnmatched: (list) => console.warn('trade: lines with no site id', list),
     },

@@ -3,6 +3,7 @@ const path = require('node:path');
 const { app, ipcMain, clipboard, shell } = require('electron');
 const fs = require('node:fs');
 const shared = require('./shared.cjs');
+const { dlog } = require('./debug-log.cjs');
 const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
@@ -50,6 +51,15 @@ const { keepToolbarFields } = require('../whiteboard/whiteboard-data.cjs');
 
 // --- slot: anoints ---
 const anointsIpc = require('../anoints/anoints-ipc.cjs');
+
+// The page waits for its first save: a part that fails must not refuse it and leave the window blank.
+function guarded(part, run) {
+  try {
+    run();
+  } catch (err) {
+    dlog('configuração: parte falhou', { parte: part, erro: String(err?.message || err).slice(0, 200) });
+  }
+}
 
 function exportsDir() {
   return path.join(app.getPath('documents'), 'Guia do Exilado');
@@ -102,8 +112,8 @@ function registerAppIpc() {
     const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow', 'whiteboard'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
     // The game tree key watcher follows tree.withGame.
     const treeWithGame = prev?.tree?.withGame !== shared.config?.tree?.withGame;
-    if (switched || treeWithGame || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) hotkeys.registerHotkeys();
-    clipboardWatch.startClipboardWatch();
+    if (switched || treeWithGame || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) guarded('atalhos', () => hotkeys.registerHotkeys());
+    guarded('área de transferência', () => clipboardWatch.startClipboardWatch());
     if (prev?.hud?.scale !== shared.config?.hud?.scale || JSON.stringify(prev?.hud?.sizes) !== JSON.stringify(shared.config?.hud?.sizes)) {
       for (const w of overlays.overlayWindows()) applyZoom(w);
       widgets.resizeWidgets();

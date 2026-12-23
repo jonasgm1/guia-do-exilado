@@ -1,36 +1,5 @@
-// Ritual prices and Well of Souls choices from one screen reading. Pure: no Angular.
-import type { RewardsScanItem, RewardsScanLine, RewardsScanStep } from '../../../../ipc/types';
-import { choiceScore, closestKey, lineKey, lineValues, lookupLine, type TierIndex, type TierInfo } from '../item-check/mod-tiers';
-
-// The Well offers three; a few more covers a tooltip line read by mistake.
-const MAX_CHOICES = 6;
-
-export interface WellChoice {
-  line: RewardsScanLine;
-  text: string;
-  info: TierInfo;
-  score: number;
-  rank: number;
-}
-
-// Lines that read like an item modifier with a known tier table, best first.
-export function wellChoices(lines: readonly RewardsScanLine[], index: TierIndex): WellChoice[] {
-  const found: Omit<WellChoice, 'rank'>[] = [];
-  for (const line of lines) {
-    if (!lineValues(line.t).length) continue;
-    const key = closestKey(index, lineKey(line.t));
-    const info = key ? lookupLine(index, line.t, key) : null;
-    if (info) found.push({ line, text: line.t, info, score: choiceScore(info) });
-  }
-  return found
-    .sort((a, b) => b.score - a.score || a.line.y - b.line.y)
-    .slice(0, MAX_CHOICES)
-    .map((c, i) => ({ ...c, rank: i + 1 }));
-}
-
-export type RollSpot = 'top' | 'mid' | 'low';
-
-export const rollSpot = (roll: number): RollSpot => (roll >= 0.75 ? 'top' : roll < 0.34 ? 'low' : 'mid');
+// Ritual prices, where the labels go and the steps of one screen reading. Pure: no Angular.
+import type { RewardsScanItem, RewardsScanLine, RewardsScanPayload, RewardsScanStep } from '../../../../ipc/types';
 
 export interface PriceLine {
   name: string;
@@ -77,43 +46,23 @@ export function frac(x: number, total: number): number {
   return total > 0 ? Math.max(0, Math.min(1, x / total)) : 0;
 }
 
-// Where the Well summary goes, in percent of the game: right above the Well options, as wide as them.
-export interface CardBox {
-  left: number;
-  width: number;
-  top: number | null;
-  bottom: number | null;
+// Middle of the Well window: its title and options are centred in it. The median ignores a line read cut short.
+export function wellCenter(options: readonly Omit<RewardsScanLine, 't'>[], header: RewardsScanLine | undefined): number {
+  const middles = [...options, ...(header ? [header] : [])].map((l) => l.x + l.w / 2).sort((p, q) => p - q);
+  if (!middles.length) return 0;
+  const half = Math.floor(middles.length / 2);
+  return middles.length % 2 ? middles[half] : (middles[half - 1] + middles[half]) / 2;
 }
 
-// English from the game; the Portuguese title is a guess until checked with a Portuguese client.
-const WELL_HEADER = /\bwell of souls\b|\bpo[çc]o das almas\b/i;
-// Room the card needs, as a fraction of the game height (it grows upward from its bottom edge).
-const CARD_HEIGHT = 0.1;
-const CARD_MIN_WIDTH = 0.22;
-const EDGE = 0.01;
+// Ritual list: beside the window, from the top of its reward grid. Sizes are fractions of the game height.
+const RITUAL_FRAME = 0.045;
+const RITUAL_WIDTH = 0.245;
 
-export function wellCardBox(lines: readonly RewardsScanLine[], choices: readonly WellChoice[], imgW: number, imgH: number): CardBox | null {
-  if (!choices.length || imgW <= 0 || imgH <= 0) return null;
-  const opts = choices.map((c) => c.line);
-  const lineH = Math.max(...opts.map((l) => l.h), 1);
-  const firstY = Math.min(...opts.map((l) => l.y));
-  const header = lines.find((l) => WELL_HEADER.test(l.t) && l.y < firstY);
-  const block = header ? [...opts, header] : opts;
-  const x1 = Math.min(...block.map((l) => l.x)) - lineH;
-  const x2 = Math.max(...block.map((l) => l.x + l.w)) + lineH;
-  const y1 = Math.min(...block.map((l) => l.y));
-  const y2 = Math.max(...opts.map((l) => l.y + l.h));
-  const edgeX = EDGE * imgW;
-  const edgeY = EDGE * imgH;
-  const width = Math.min(imgW - 2 * edgeX, Math.max(x2 - x1, CARD_MIN_WIDTH * imgW));
-  const left = Math.max(edgeX, Math.min(imgW - edgeX - width, (x1 + x2) / 2 - width / 2));
-  const need = CARD_HEIGHT * imgH + lineH;
-  const pctX = (v: number) => (v / imgW) * 100;
-  const pctY = (v: number) => (v / imgH) * 100;
-  const box = { left: pctX(left), width: pctX(width) };
-  if (y1 - need >= edgeY) return { ...box, top: null, bottom: pctY(imgH - (y1 - lineH)) };
-  if (y2 + need <= imgH - edgeY) return { ...box, top: pctY(y2 + lineH), bottom: null };
-  return { ...box, top: EDGE * 100, bottom: null };
+export function ritualCardBox(grid: RewardsScanPayload['grid'], imgW: number, imgH: number): { left: number; top: number; width: number } | null {
+  if (!grid || imgW <= 0 || imgH <= 0) return null;
+  const width = Math.min(RITUAL_WIDTH * imgH, imgW);
+  const left = Math.min(grid.x + grid.cols * grid.cell + RITUAL_FRAME * imgH, imgW - width);
+  return { left: frac(left, imgW) * 100, top: frac(grid.y, imgH) * 100, width: frac(width, imgW) * 100 };
 }
 
 // Steps of the pill shown while one key press is being read.
@@ -136,7 +85,9 @@ export function progressSteps(step: RewardsScanStep): StepView[] {
 
 // Message key of a failed reading; capture/no-engine/failed come from the app, the rest from the OCR helper.
 export function failKey(kind: string, error: string): string {
-  if (kind !== 'error') return 'rscan.nothing';
+  if (kind === 'none') return 'rscan.nothing';
+  // The window was found, but nothing in it could be read.
+  if (kind !== 'error') return 'rscan.err.failed';
   if (error === 'capture') return 'rscan.err.capture';
   if (error === 'no-engine') return 'rscan.err.noOcr';
   if (error === 'failed') return 'rscan.err.failed';

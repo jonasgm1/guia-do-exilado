@@ -80,7 +80,7 @@ contextBridge.exposeInMainWorld('exilado', {
   },
   item: {
     onShow: on('item:show'),
-    size: (h, map) => ipcRenderer.send('item:size', h, !!map),
+    size: (h) => ipcRenderer.send('item:size', h),
     hide: () => ipcRenderer.send('item:hide'),
     interactive: (on) => ipcRenderer.send('item:interactive', !!on),
     craftOfExile: (text) => ipcRenderer.send('item:craft', String(text ?? '')),
@@ -104,9 +104,7 @@ contextBridge.exposeInMainWorld('exilado', {
     validate: (pobPath) => ipcRenderer.invoke('pob:validate', pobPath),
     pickFolder: () => ipcRenderer.invoke('pob:pick-folder'),
     pickXml: () => ipcRenderer.invoke('pob:pick-xml'),
-    importCode: (input, profileId) => ipcRenderer.invoke('pob:import-code', input, profileId),
     loadBuild: (opts) => ipcRenderer.invoke('pob:load-build', opts),
-    listPresets: () => ipcRenderer.invoke('pob:list-presets'),
     setPreset: (opts) => ipcRenderer.invoke('pob:set-preset', opts),
     evaluate: (opts) => ipcRenderer.invoke('pob:evaluate', opts),
     deleteXml: (filePath) => ipcRenderer.invoke('pob:delete-xml', filePath),
@@ -186,6 +184,7 @@ contextBridge.exposeInMainWorld('exilado', {
   rewardsScan: {
     available: () => ipcRenderer.invoke('rscan:available'),
     onShow: on('rscan:show'),
+    painted: () => ipcRenderer.send('rscan:painted'),
     close: () => ipcRenderer.send('rscan:close'),
   },
 
@@ -218,7 +217,8 @@ contextBridge.exposeInMainWorld('exilado', {
   // --- slot: character ---
   character: {
     import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
-    stage: () => ipcRenderer.invoke('character:stage'),
+    openFile: () => ipcRenderer.invoke('character:open-file'),
+    stage: (itemSetId, treeSetId) => ipcRenderer.invoke('character:stage', String(itemSetId ?? ''), String(treeSetId ?? '')),
   },
 
   // --- slot: live ---
@@ -353,7 +353,7 @@ contextBridge.exposeInMainWorld('exilado', {
     authStatus: (force) => ipcRenderer.invoke('trade:auth-status', force),
     login: () => ipcRenderer.invoke('trade:auth-login'),
     logout: () => ipcRenderer.invoke('trade:auth-logout'),
-    whisper: (text) => ipcRenderer.send('price:whisper', text),
+    whisper: (text) => ipcRenderer.invoke('price:whisper', text),
     travel: (token) => ipcRenderer.invoke('price:travel', token),
     logUnmatched: (list) => ipcRenderer.send('price:log-unmatched', list),
   },
@@ -364,7 +364,7 @@ contextBridge.exposeInMainWorld('exilado', {
     onRequestState: on('widgets:request-state'),
     command: (cmd) => ipcRenderer.send('widgets:command', cmd),
     onCommand: on('widgets:command'),
-    size: (kind, h) => ipcRenderer.send('widget:size', kind, h),
+    size: (kind, w, h) => ipcRenderer.send('widget:size', kind, w, h),
     dragStart: (kind) => ipcRenderer.send('widget:drag-start', kind),
     dragEnd: (kind) => ipcRenderer.send('widget:drag-end', kind),
     resetPosition: (kind) => ipcRenderer.send('widget:reset-position', kind),

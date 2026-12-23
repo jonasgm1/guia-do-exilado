@@ -2,6 +2,7 @@
 // Trade requests: whisper lines from the Client.txt, the trade site formats and the chat lines each button sends.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -12,6 +13,7 @@ const { parseLine } = require(path.join(root, 'main/src/host-files/log-watcher.c
 const list = require(path.join(root, 'main/src/trade/request-list.cjs'));
 const reqItem = require(path.join(root, 'main/src/trade/request-item.cjs'));
 const view = await import(pathToFileURL(path.join(root, 'renderer/src/web/trade-requests/requests-view.ts')).href);
+const guard = await import(pathToFileURL(path.join(root, 'renderer/src/web/ui/click-guard.ts')).href);
 
 let failed = 0;
 async function test(name, fn) {
@@ -111,7 +113,15 @@ test('names with combining marks (Thai) are read', () => {
   assert.equal(parseWhisperLine(LINE(`@From ไม่ หมี: ${ITEM}`)), null, 'espaço continua recusado');
 });
 
-test('Portuguese whisper is read but marked as not confirmed', () => {
+test('Portuguese whisper copied from a real log', () => {
+  const real = parseTradeMessage('Olá, eu gostaria de comprar seu Penacho Gigante, Arco Belicista listado por 1 exalted na Conquerors of Wraeclast (aba do baú: "~price 1 exalted"; posição: esquerda 22, topo 13)');
+  assert.deepEqual([real?.item, real?.price, real?.league, real?.tab, real?.left, real?.top, real?.checked], ['Penacho Gigante, Arco Belicista', { amount: 1, currency: 'exalted' }, 'Conquerors of Wraeclast', '~price 1 exalted', 22, 13, true]);
+  assert.deepEqual(parseWhisperLine(LINE('@De Lumen: oi')), { player: 'Lumen', guild: '', text: 'oi' });
+});
+
+test('Portuguese shapes never seen in a real log are read but marked as not confirmed', () => {
+  const free = parseTradeMessage('Olá, eu gostaria de comprar seu Tabula Rasa na Standard (aba do baú: "Venda"; posição: esquerda 2, topo 4)');
+  assert.deepEqual([free?.item, free?.price, free?.league, free?.checked], ['Tabula Rasa', null, 'Standard', false]);
   const r = parseTradeMessage('Olá, eu gostaria de comprar o seu item Tabula Rasa listado por 3 divine na Standard (aba do baú: "Venda"; posição: esquerda 2, topo 4)');
   assert.equal(r.lang, 'pt');
   assert.equal(r.checked, false);
@@ -207,6 +217,40 @@ test('age of a request', () => {
   assert.deepEqual(view.ageLabel(0, 130 * 60_000), { key: 'treq.age.h', n: 2 });
 });
 
+test('name, base and amount of a request', () => {
+  assert.deepEqual(view.splitTitle('Grim Reach, Warmonger Bow'), ['Grim Reach', 'Warmonger Bow']);
+  assert.deepEqual(view.splitTitle('Tabula Rasa'), ['Tabula Rasa']);
+  assert.equal(view.bulkName('40 Exalted Orb'), 'Exalted Orb');
+  assert.equal(view.bulkName('1,200 x Chaos Orb'), 'Chaos Orb');
+  assert.equal(view.bulkName('Exalted Orb'), 'Exalted Orb');
+});
+
+test('the buttons open on the row under the mouse, then the last used, then the newest', () => {
+  const ids = ['c', 'b', 'a'];
+  assert.equal(view.openRow(ids, 'b', 'a'), 'b');
+  assert.equal(view.openRow(ids, '', 'a'), 'a');
+  assert.equal(view.openRow(ids, 'gone', 'gone'), 'c');
+  assert.equal(view.openRow([], 'b', 'a'), '');
+});
+
+test('the picture of an item from a Portuguese whisper', () => {
+  const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const bases = view.byPortuguese(names.bases);
+  assert.equal(view.englishBase('Arco Belicista', bases), 'Warmonger Bow');
+  assert.equal(view.englishBase('Arco Belicista Cruel', bases), 'Warmonger Bow');
+  assert.equal(view.englishBase('Coisa que não existe', bases), 'Coisa que não existe');
+  assert.equal(view.byPortuguese(names.uniques).get('tabula rasa'), 'Tabula Rasa');
+});
+
+test('a click right after the list slid under a still mouse sends nothing', () => {
+  const opened = { x: 100, y: 200, at: 1000 };
+  assert.equal(guard.clickMeant(opened, { x: 101, y: 201, at: 1200 }), false);
+  assert.equal(guard.clickMeant(opened, { x: 130, y: 215, at: 1200 }), true);
+  assert.equal(guard.clickMeant(opened, { x: 130, y: 215, at: 1050 }), false);
+  assert.equal(guard.clickMeant(opened, { x: 100, y: 200, at: 1700 }), true);
+  assert.equal(guard.clickMeant(null, { x: 1, y: 1, at: 1 }), true);
+});
+
 // --- hover box: the seller's own listing ---
 const REQ = { kind: 'item', item: 'Grim Reach, Warmonger Bow', league: 'Standard', tab: '~price 1 exalted', left: 22, top: 17 };
 const row = (name, tab, x, y) => ({ id: name + x, item: { name, typeLine: 'Warmonger Bow' }, listing: { stash: { name: tab, x, y } } });
@@ -217,10 +261,22 @@ await test('item text splits into name and base', () => {
 });
 
 await test('search asks by base and account only', () => {
-  const q = reqItem.buildItemQuery(REQ, 'Seller#1234');
+  const q = reqItem.buildItemQuery(reqItem.searchTypes(REQ)[0], 'Seller#1234');
   assert.equal(q.query.type, 'Warmonger Bow');
   assert.equal(q.query.name, undefined);
   assert.equal(q.query.filters.trade_filters.filters.account.input, 'Seller#1234');
+});
+
+await test('search type: magic items, coins and Portuguese names give the English base', () => {
+  const bases = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8')).bases;
+  const type = (item, lang = 'en') => reqItem.searchTypes({ item, lang }, bases).join(' | ');
+  assert.equal(type('Cruel Obliterator Bow of Unmaking'), 'Obliterator Bow');
+  assert.equal(type('Virile Sapphire Ring of Tzteosh'), 'Sapphire Ring');
+  assert.equal(type("Prospero's Coin - Unbound Avatar"), "Prospero's Coin");
+  assert.equal(type('Penacho Gigante, Arco Belicista', 'pt'), 'Warmonger Bow');
+  assert.equal(type('Moeda de Prospero  - Lidere a Cruzada', 'pt'), "Prospero's Coin");
+  assert.equal(type('Something New'), 'Something New');
+  assert.equal(type('Nome Raro, Cota de Malha', 'pt').split(' | ').sort().join(' | '), 'Chain Mail | Ring Mail');
 });
 
 await test('listing match: stash tab and position (whisper counts from 1)', () => {
@@ -257,6 +313,18 @@ await test('reading: one search and one fetch, with slots kept for Ctrl+D', asyn
   assert.equal(trade.calls[0][1], 'Standard');
   assert.ok(trade.calls[0][2].reserve >= 1);
   assert.equal(trade.calls[0][2].anonRetry, false);
+});
+
+await test('reading: a Portuguese name of two bases tries the second one', async () => {
+  const bases = { 'Chain Mail': 'Cota de Malha', 'Ring Mail': 'Cota de Malha' };
+  const asked = [];
+  const trade = {
+    search: async (_l, q) => (asked.push(q.query.type), { id: 'Q', result: q.query.type === 'Ring Mail' ? ['a'] : [] }),
+    fetchListings: async () => [row('Nome Raro', '~price 1 exalted', 21, 16)],
+  };
+  const res = await reqItem.readRequestItem({ trade, req: { ...REQ, lang: 'pt', item: 'Nome Raro, Cota de Malha' }, account: 'Seller#1234', bases });
+  assert.equal(res.ok, true);
+  assert.deepEqual(asked, ['Chain Mail', 'Ring Mail']);
 });
 
 await test('reading: no account or a bulk request sends nothing', async () => {

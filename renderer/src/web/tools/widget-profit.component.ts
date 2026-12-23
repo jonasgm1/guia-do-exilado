@@ -11,34 +11,21 @@ import { WidgetBase } from './widget-base';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (snap()?.profit; as p) {
-      <div class="card" [class.dragging]="dragging()">
-        <div class="head">
-          <app-icon name="coins" [size]="17" [stroke]="2" />
-          <span class="title">{{ p.name || ('widget.profit' | t) }}</span>
-          <button class="grip" [title]="'widget.drag' | t" (pointerdown)="dragStart($event)" (pointerup)="dragEnd($event)" (pointercancel)="dragEnd($event)">
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              @for (d of dots; track $index) {
-                <circle [attr.cx]="d[0]" [attr.cy]="d[1]" r="1.1" />
-              }
-            </svg>
-          </button>
-          <button class="x close" [title]="'widget.close' | t" (click)="cmd({ type: 'profit-close' })">×</button>
-        </div>
-        <div class="pstats">
-          <div><span>{{ 'profits.time' | t }}</span><b>{{ p.time }}</b></div>
-          <div><span>{{ 'profits.maps' | t }}</span><b>{{ p.maps }}</b></div>
-          <div><span>{{ 'profits.mapsHour' | t }}</span><b>{{ p.mapsHour }}</b></div>
-        </div>
-        <div class="pmoney" [class.neg]="p.neg">
-          <div><span>{{ 'profits.profit' | t }}</span><b>{{ p.profit }}</b></div>
-          <div><span>{{ 'profits.perHour' | t }}</span><b>{{ p.perHour }}</b></div>
-        </div>
+      <div class="cap" [class.neg]="p.neg" [title]="'widget.drag' | t" (mouseenter)="enter('profit', $event)" (mouseleave)="leave()">
+        <span class="ring"><app-icon name="coins" [size]="19" [stroke]="1.9" /></span>
+        <span class="info"><strong class="time">{{ p.perHour }}</strong><span class="sub">{{ 'profits.perHour' | t }}</span></span>
+        <span class="info"><strong class="time">{{ p.profit }}</strong><span class="sub">{{ p.name || ('profits.profit' | t) }}</span></span>
+        <span class="info"><strong class="next">{{ p.time }}</strong><span class="sub">{{ 'profits.time' | t }}</span></span>
+        <span class="info"><strong class="next">{{ p.maps }}</strong><span class="sub">{{ 'profits.maps' | t }}</span></span>
+        <span class="info"><strong class="next">{{ p.mapsHour }}</strong><span class="sub">{{ 'profits.mapsHour' | t }}</span></span>
+        @if (openId()) {
+          <span class="acts"><button class="x" (click)="cmd({ type: 'profit-close' })" [title]="'widget.close' | t">×</button></span>
+        }
       </div>
     }
   `,
-  styleUrl: './widgets.scss',
+  styleUrl: './capsule.scss',
 })
 export class WidgetProfitComponent extends WidgetBase {
-  protected readonly dots = [[2, 2], [6, 2], [10, 2], [2, 6], [6, 6], [10, 6], [2, 10], [6, 10], [10, 10]];
   protected readonly kind: WidgetKind = 'profit';
 }

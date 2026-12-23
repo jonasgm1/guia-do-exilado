@@ -53,9 +53,7 @@
 
 .hud-title {
   flex: 1;
-  text-align: center;
   font-family: var(--font-title);
-  font-variant: small-caps;
   font-weight: 600;
   color: var(--blue);
 }
@@ -65,12 +63,10 @@
   align-items: center;
   gap: 8px;
   margin-top: 4px;
-  font-weight: 600;
-  app-icon {
-    color: var(--ember);
-  }
-  .goal {
-    color: #ffb070;
+  font-weight: 500;
+  &.goal {
+    font-size: var(--fs-lg);
+    font-weight: 600;
   }
   &.bonus {
     color: #f0d48a;
@@ -84,8 +80,6 @@
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 8px;
-  padding-top: 6px;
-  border-top: 1px solid #3a3027;
   color: var(--text-2);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;

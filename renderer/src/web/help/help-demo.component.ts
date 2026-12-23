@@ -10,6 +10,7 @@ const RUN = {
   className: 'Mercenary',
   level: 22,
   actSeconds: [3444, 3334],
+  done: 0.3,
   stepId: 'a2-22',
   area: 'g2_9_2',
   next: 'g2_town',

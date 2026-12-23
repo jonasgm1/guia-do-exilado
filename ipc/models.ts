@@ -142,6 +142,18 @@ export interface FollowStage {
   notes: string;
 }
 
+// A jewel in the tree (nodeId) or in an item socket (slotName as PoB2 calls it).
+export interface CharacterJewel {
+  slotName: string;
+  nodeId: number | null;
+  item: FollowItem;
+}
+
+export interface CharacterStage extends FollowStage {
+  jewels: CharacterJewel[];
+  otherWeapons: { slotName: string; item: Omit<FollowItem, 'slot'> }[];
+}
+
 export interface FollowBuild {
   format: 1;
   id: string;
@@ -305,8 +317,8 @@ export interface AppConfig {
   castles: { account: string; league: string; card: boolean; notifyAttack: boolean; notifyLost: boolean; follow: string[]; faction: '' | 'Ezomyte' | 'Maraketh' | 'Karui'; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   // --- slot: whiteboard ---
-  // color/width/bar/collapsed are changed only by the main process (the toolbar); bar = fraction of the free room (0..1).
-  whiteboard: { enabled: boolean; color?: string; width?: number; bar?: { x: number; y: number } | null; collapsed?: boolean };
+  // color/width/medalAt/collapsed are changed only by the main process (the toolbar); medalAt = its place as fractions (0..1).
+  whiteboard: { enabled: boolean; color?: string; width?: number; medalAt?: { x: number; y: number } | null; collapsed?: boolean };
 
   // --- slot: treq ---
   // card = requests over the game; notify = Windows notification with the game in the background; waitText/thanksText '' = default text.
@@ -319,7 +331,7 @@ export interface AppConfig {
   // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
   display: { ultrawide: UltrawideMode };
 
-  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean; restoreClipboard: boolean };
+  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; bestMods: boolean; defaultAll: boolean; restoreClipboard: boolean };
   pob: PobConfig;
   // Set: Upgrader and the comparator use this character instead of the followed build.
   character?: CharacterConfig;
@@ -462,10 +474,12 @@ export interface WidgetProfit {
 }
 
 export interface WidgetSnapshot {
+  // Set by the main process for each window: the capsule sits on the right side of the screen and opens to the left.
+  right?: boolean;
   alarmOverlay: boolean;
   // `at`: set for a time of day (no pause or restart).
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];
-  notes: { id: string; title: string; text: string; icon: string; tasks: { id: string; text: string; done: boolean }[] }[];
+  notes: { id: string; title: string; text: string; icon: string; open: boolean; tasks: { id: string; text: string; done: boolean }[] }[];
   // Null when the HUD is off or there is no active session.
   profit: WidgetProfit | null;
 }
@@ -474,8 +488,7 @@ export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
   | { type: 'alarm-close' }
   | { type: 'profit-close' }
-  | { type: 'note-unpin'; id: string }
-  | { type: 'note-close' }
+  | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 
 export interface TimerRun {

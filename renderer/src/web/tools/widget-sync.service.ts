@@ -31,7 +31,7 @@ export class WidgetSyncService {
       notes: this.tools
         .notes()
         .filter((n) => n.pinned)
-        .map((n) => ({ id: n.id, title: n.title.trim() || n.text.trim().split('\n')[0].slice(0, 40), text: n.title.trim() ? n.text : '', icon: n.icon || 'edit', tasks: n.tasks ?? [] })),
+        .map((n) => ({ id: n.id, title: n.title.trim(), text: n.text, icon: n.icon || 'edit', open: !!n.open, tasks: n.tasks ?? [] })),
       profit: this.profit.widget(),
     }),
     { equal: (x, y) => JSON.stringify(x) === JSON.stringify(y) },
@@ -63,8 +63,8 @@ export class WidgetSyncService {
         case 'profit-close':
           this.profit.setOn(false);
           break;
-        case 'note-close':
-          this.tools.unpinAll();
+        case 'note-open':
+          this.tools.toggleOpen(cmd.id);
           break;
         case 'note-unpin':
           this.tools.togglePin(cmd.id);
